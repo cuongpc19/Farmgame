@@ -5,11 +5,9 @@ sau làm tiếp"). What the game does now is in CLAUDE.md, top section. Below is
 
 ## 1. State of the working copy
 
-- **Nothing of 2026-10-29 is committed or pushed.** That covers the stage 2 start, the rice field and its rings, the stage 2
-  town, the quest chain, the upgrade redesign, the wheelbarrow lending and the gifts. A commit was blocked because the user
-  had not asked for one that time.
-- **GitHub Pages is unchanged.** https://cuongpc19.github.io/Farmgame/ still serves the 2026-10-28 build. When the user says
-  so: commit on `main`, push, then rebuild Pages. Pages is deployed by hand: `npm run build`, copy `dist/` and an empty
+- **The 2026-10-29 work is committed and pushed** (commit d8b0618 on `main`, pushed 2026-11-27 at the user's request).
+- **GitHub Pages is unchanged.** https://cuongpc19.github.io/Farmgame/ still serves the 2026-10-28 build. Rebuild it when the
+  user says so. Pages is deployed by hand: `npm run build`, copy `dist/` and an empty
   `.nojekyll` into a fresh folder, `git init`, branch `gh-pages`, commit, then `git push -f origin gh-pages`.
 - **Typecheck passes** (`npx tsc --noEmit`). No CrazyGames build has been made since these changes.
 - **New plans, all untracked:**
