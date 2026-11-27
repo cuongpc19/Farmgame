@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { Stage3D } from "./engine/Stage3D";
 import { Input } from "./engine/Input";
 import { initAudio, musicState, sfx } from "./audio";
-import { CELL, DIALOGUE, EQUIP, EQUIP_BY_ID, GAMEPLAY, OIL_ITEM, ORES, QUESTS, STAGES, EASE, WORKER_PROFILES, WORKER_RULES, itemColor, itemKind, motionOfOre, oreOfItemId, stageIndexOf, stageMult, STRUCTURE_INFO, type StageDef, type QuestDef, type EquipDef, type OreDef } from "./data";
+import { CELL, DIALOGUE, EQUIP, EQUIP_BY_ID, GAMEPLAY, OIL_ITEM, ORES, PACE, QUESTS, STAGES, START_STAGE, UPGRADES, UPGRADE_OWNER, shownLevel, EASE, WORKER_PROFILES, WORKER_RULES, itemColor, itemKind, motionOfOre, oreOfItemId, stageIndexOf, stageMult, STRUCTURE_INFO, type StageDef, type QuestDef, type EquipDef, type OreDef } from "./data";
 import { BlockField, type Block } from "./world/BlockField";
 import { Drops } from "./world/Drops";
 import { Flyers } from "./world/Flyers";
@@ -59,16 +59,32 @@ import {
 /** The exo-carrier's "walk faster" (its moveSpeed stat is empty in the data; +15 % is ours). */
 const exoSpeed = () => (S.equipCarrying === "exoCarrier" ? 1.15 : 1);
 
-/** The home tab under the player shows until this quest index is done (1010: Buy the Sledgehammer). */
-const HOME_HINT_UNTIL = QUESTS.findIndex((q) => q.id === 1010);
-/** The guide arrow walks the player through the loop until this quest index is done (1006: first upgrades). */
-const LOOP_TAUGHT = QUESTS.findIndex((q) => q.id === 1006);
 /**
- * …and keeps pointing the way to money (furnace, SELL, cash) until this one is done (1010: Buy the
- * Sledgehammer), the arrow only, no camera pans. User 2026-10-24: 24 % of players quit on "Save Up 250
- * Cash", the first quest without the arrow; many mined on with a full back and never sold.
+ * The opening on the first stage (START_STAGE, data.ts): rice, the Mill, selling, upgrades, the last one (1006 "Buy an
+ * Upgrade") at this index. Until it is done the Farm Shop stays shut, and the Farm Office and the cashback line wait (one
+ * thing at a time); the home tab shows under the player.
  */
-const MONEY_TAUGHT = QUESTS.findIndex((q) => q.id === 1010);
+const OPENING_END = QUESTS.findIndex((q) => q.id === 1006);
+/**
+ * The Farmhands' House opens on the first stage with its quest, 1034 "Hire a Farmhand" (user 2026-10-29 evening: "hiring
+ * two minutes later"; the chain has it after 1035 "Sell Cut Gems" now, data.ts MOVE_AFTER).
+ */
+const HIRE_FIRST = QUESTS.findIndex((q) => q.id === 1034);
+/**
+ * A carrier takes the wheelbarrow once the player has left it alone this long (user, same evening: "after 30 s of me not
+ * using it a farmhand comes for it; tapping it makes them let go").
+ */
+const BARROW_IDLE = 30;
+/** The guide arrow and the camera walk the player through the loop until this quest index is done (1004: the first sale). */
+const LOOP_TAUGHT = QUESTS.findIndex((q) => q.id === 1004);
+const HOME_HINT_UNTIL = LOOP_TAUGHT;
+/**
+ * …and keeps pointing the way to money (Mill / Forge, SELL, cash) until this one is done, the arrow only, no camera
+ * pans: 1016 "Push the Wheelbarrow", after the first sale (it was 1010, Buy the Sledgehammer, while the game began on
+ * stage 1). User 2026-10-24: 24 % of players quit on "Save Up 250 Cash", the first quest without the arrow; many mined
+ * on with a full back and never sold.
+ */
+const MONEY_TAUGHT = QUESTS.findIndex((q) => q.id === 1016);
 /** After that the arrow comes back once the player has got nowhere for this many seconds (user 2026-10-24: "about 30 s"). */
 const STUCK_GUIDE = 30;
 /** How far the player walks on to the next block by himself after mining (Game.autoMine): 2.5 cells. */
@@ -366,7 +382,7 @@ export class Game implements BaseCtx {
         let at = 0;
         let signed = 0;
         QUESTS.forEach((x, i) => {
-          if (x.type === "StageContract" && ++signed < stage) at = i + 1;
+          if (x.type === "StageContract" && ++signed <= stage - START_STAGE) at = i + 1;
         });
         S.quest = { index: at, progress: 0 };
         for (let grew = stage >= 2; grew; ) {
@@ -427,6 +443,8 @@ export class Game implements BaseCtx {
     this.upgradePanel.onClose = () => this.upgradeB?.close();
     this.shopPanel.onClose = () => this.shopB?.close();
     this.upgradePanel.onBuy = (k) => this.buyUpgrade(k);
+    this.upgradePanel.effect = (k, L) => this.upgradeEffect(k, L);
+    this.upgradePanel.hot = () => (QUESTS[S.quest.index]?.id === 1006 ? this.powerKey() : null);
     this.upgradePanel.saving = () => {
       const q = this.quests.cur();
       return q?.type === "HoldCurrency" ? q.text : null;
@@ -603,7 +621,8 @@ export class Game implements BaseCtx {
       onQuestStart: (q) => this.onQuestStart(q),
       // "Head to Upgrades" waits until the first sale's cash is in your pocket (user 2026-10-22): first the
       // cash, then line 201 ("That's a nice pile of cash"), the pan and the arrow to the Upgrade building.
-      waitCard: (q) => (q.id === 1005 && this.sales.moneyToSave > 0 ? "Collect Your Cash" : null),
+      // Since 2026-10-29 night the first sale (1004) comes after the first upgrade: its cash is picked up before 1016.
+      waitCard: (q) => (q.id === 1016 && this.sales.moneyToSave > 0 ? "Collect Your Cash" : null),
       carriedMinerals: () => this.controlled().stack.items.filter((i) => itemKind(i) === "mineral").length,
       owned: (k) => S.owned.includes(k),
       workersHired: () => S.run.workers.length,
@@ -624,6 +643,13 @@ export class Game implements BaseCtx {
       delete S.leftover;
       markDirty();
       setTimeout(() => this.hud.toast(`Last plot's leftover harvest sold: +$${n.toLocaleString("en-US")}`, 4000), 2500);
+    }
+    // A new game starts on stage 2 with stage 1's kit (state.ts KIT): say why, once (research 2026-10-29: a head start
+    // only feels like progress when the player knows it is theirs).
+    if (this.level === START_STAGE && S.quest.index === 0 && !S.dialogues.includes(-16001)) {
+      S.dialogues.push(-16001);
+      markDirty();
+      setTimeout(() => this.hud.toast("🌾 Farm 1 is harvested!\nYour Steel Tools, upgrades and $1,000 come with you", 4500), 1200);
     }
     // This quarry got a new map since the last visit (state.ts relayout): its progress stays, plus a gift.
     if (S.mapGift) {
@@ -1094,18 +1120,19 @@ export class Game implements BaseCtx {
     if ((this.progressT -= dt) > 0) return;
     this.progressT = 0.5;
     const pct = this.progress();
-    if (this.level >= 2 && this.time > 40) this.once(1201);
+    if (this.level >= 2 && this.time > 40 && !this.opening()) this.once(1201);
     // First worker heading for a break: Hank points out the break area (903).
     if (!S.dialogues.includes(903) && this.workers.some((w) => w.state === "tired" || w.state === "resting")) {
       const c = this.cafeteria.seats[0];
       if (c) this.directCamera(c.pos);
       this.once(903);
     }
-    // The Machinery Center opens once quest 1008 "Hold 250 or more Cash" is done (stage 1).
-    const i1008 = QUESTS.findIndex((q) => q.id === 1008);
-    this.shopB.setLocked(this.level === 1 && S.quest.index <= i1008, "OPENS AFTER<br>A QUEST");
-    // Worker hiring opens at 20 % (condition group 1003).
-    if (this.workerB.locked && (this.level > 1 || pct >= 20)) {
+    // The Farm Shop opens after the opening quests (on stage 1 it opened once quest 1008 "Save 250" was done).
+    const opening = this.opening();
+    this.shopB.setLocked(opening, "OPENS AFTER<br>A QUEST");
+    // Worker hiring opens at 20 % (condition group 1003), at once on the later stages, with its quest on the first.
+    const hiring = this.level > START_STAGE || S.quest.index >= HIRE_FIRST;
+    if (this.workerB.locked && hiring && (this.level > 1 || pct >= 20)) {
       this.workerB.setLocked(false);
       if (!this.workersPanel.restore(this.time)) this.workersPanel.roll(this.time, !S.dialogues.includes(-901), WORKER_RULES.onboarding.map((o) => o.profileId));
       this.applicantT = this.time;
@@ -1121,7 +1148,7 @@ export class Game implements BaseCtx {
       this.workersPanel.roll(this.time, false, []);
     }
     // Company HQ opens at stage 1, 60 %.
-    const company = this.level >= 2 || pct >= 60;
+    const company = !opening && (this.level >= 2 || pct >= 60);
     this.hud.companyBtn.style.display = company ? "" : "none";
     // A red "!" on it while a quest wants research there (1038; playtest 2026-10-24: nobody found HQ).
     const bang = company && this.level >= 2 && this.quests.cur()?.type === "ManagementUpgrade";
@@ -1383,8 +1410,10 @@ export class Game implements BaseCtx {
     this.upgradeB.onClose = () => this.upgradePanel.close();
     this.shopB.onOpen = () => this.enterShop();
     this.shopB.onClose = () => this.shopPanel.close();
-    this.workerB.setLocked(true, "HARVEST 20% FIRST");
-    this.workerB.lockHint = "Keep harvesting to unlock farmhands!";
+    // Stage 1 opened hiring at 20 %; the first stage now (START_STAGE) opens it after the opening quests.
+    const quest = this.level >= START_STAGE;
+    this.workerB.setLocked(true, quest ? "OPENS AFTER<br>A QUEST" : "HARVEST 20% FIRST");
+    this.workerB.lockHint = quest ? "Finish your quests to open this!" : "Keep harvesting to unlock farmhands!";
     this.shopB.lockHint = "Finish your quests to open this!";
     this.workerB.onOpen = () => {
       // The building is Worker Management; the Job Board is one tap away.
@@ -1415,12 +1444,64 @@ export class Game implements BaseCtx {
   private buyUpgrade(k: string): void {
     const price = nextPrice(k);
     if (price === null || !spendCash(price)) return sfx.deny();
+    const said = this.upgradeEffect(k, level(k));
     S.upgrades[k] = level(k) + 1;
     markDirty();
     sfx.buy();
     this.refreshPlayerStats();
     events.emit("statUpgraded", { key: k, level: S.upgrades[k] });
     this.upgradePanel.render();
+    // Say what it changed and make it show (user 2026-10-29 night: the first upgrade must feel like it means a lot).
+    if (said) {
+      sfx.unlock();
+      const owner = UPGRADE_OWNER[k];
+      const name = EQUIP[owner]?.name ?? ({ player: "Farmer", furnace: "Mill & Forge", salesStand: "Market Trucks" } as Record<string, string>)[owner] ?? UPGRADES[k]?.name;
+      this.hud.toast(`⬆️ ${name} Lv.${shownLevel(k, level(k))}
+${said}!`, 3200);
+      const at = this.player.pos.clone().setY(1.2);
+      for (const c of [0xffcf3a, 0x7dc84a, 0xffffff]) this.dust.burst(at, c, 8, 1.4);
+    }
+  }
+
+  /** The power upgrade of the tool in hand (the first one to point out). */
+  private powerKey(): string | null {
+    for (const [k, owner] of Object.entries(UPGRADE_OWNER)) if (owner === S.equipMining && k.endsWith("AttackPower") && UPGRADES[k]) return k;
+    return null;
+  }
+
+  /**
+   * What one more level of an upgrade does on this plot, in a player's words (Workshop rows, the toast after buying):
+   * the tool in hand's power as chops / cuts / hits for the softest kind that needs fewer ("Bamboo: 2 chops → 1"), else
+   * the share it adds; loads as "+N per trip", walking and the Mill & Forge as a share faster. Null: nothing worth saying.
+   */
+  private upgradeEffect(k: string, L: number): string | null {
+    const u = UPGRADES[k];
+    if (!u) return null;
+    const a = Number(u.value[Math.min(L, u.value.length - 1)]);
+    const b = Number(u.value[Math.min(L + 1, u.value.length - 1)]);
+    if (!(b > a)) return null;
+    const pct = `+${Math.max(1, Math.round((b / a - 1) * 100))}%`;
+    if (k.endsWith("AttackPower")) {
+      if (UPGRADE_OWNER[k] !== S.equipMining) return `${pct} power`;
+      const now = power(S.equipMining);
+      const next = now * (b / a);
+      const seen = new Map<string, number>();
+      for (const blk of this.field.blocks) if (blk.alive) seen.set(this.st.blocks[blk.i].ore.key, blk.maxHp);
+      const kinds = [...seen].sort((x, y) => x[1] - y[1]);
+      for (const [key, hp] of kinds) {
+        const h0 = Math.ceil(hp / now);
+        const h1 = Math.ceil(hp / next);
+        if (h1 >= h0) continue;
+        const kind = farmLook(key).kind;
+        const verb = kind === "crop" ? "cut" : kind === "wood" || kind === "fruit" ? "chop" : "hit";
+        return `${ORES[key]?.name ?? key}: ${h0} ${verb}s → ${h1}`;
+      }
+      return `${pct} power`;
+    }
+    if (k.endsWith("Cargo")) return `+${Math.round((b - a) * PACE.cargo)} per trip`;
+    if (k === "playerMoveSpeed" || k.endsWith("MoveSpeed")) return `${pct} faster`;
+    if (k === "smelterSmeltingSpeed") return `Mill & Forge ${pct} faster`;
+    return null;
   }
 
   private buyTool(k: string): void {
@@ -1507,7 +1588,16 @@ export class Game implements BaseCtx {
     pin.el.style.pointerEvents = "auto";
     pin.el.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
-      if (this.driving || this.dialogue.open) return;
+      if (this.dialogue.open) return;
+      const crew = this.workers.find((w) => w.barrow === v);
+      if (crew) {
+        crew.dropBarrow();
+        this.barrowIdleT = 0;
+        this.hud.toast("Wheelbarrow's yours again!");
+        if (this.driving || Math.hypot(v.pos.x - this.player.pos.x, v.pos.z - this.player.pos.z) > 9) return;
+        return this.mount(v);
+      }
+      if (this.driving) return;
       if (Math.hypot(v.pos.x - this.player.pos.x, v.pos.z - this.player.pos.z) > 9) return this.hud.toast("Move closer to climb in!");
       this.mount(v);
     });
@@ -1540,6 +1630,8 @@ export class Game implements BaseCtx {
   }
 
   private mount(v: Vehicle): void {
+    // A farmhand on the way to it, or pushing it, lets go.
+    this.workers.find((w) => w.barrow === v)?.dropBarrow();
     // Hand cargo moves into a carrying vehicle when you climb on (reference: "5/25").
     if (v.carries && v.key !== "allTerrainVehicle") {
       for (let i = this.player.stack.items.length - 1; i >= 0 && !v.stack.full; i--) {
@@ -1758,7 +1850,13 @@ export class Game implements BaseCtx {
   }
 
   private onQuestStart(q: QuestDef): void {
-    if (q.id === 1005) this.once(201);
+    // 1006 "Buy an Upgrade" took over 1005 "Visit the Workshop" (left out since 2026-10-29).
+    if (q.id === 1006) this.once(201);
+    // The free wheelbarrow arrives with its quest, a few minutes in (same evening: it used to wait at the base from the start).
+    if (q.id === 1016 && !S.run.rentals.includes("wheelbarrow") && firstToolBought()) {
+      this.rent("wheelbarrow");
+      this.hud.toast("🎁 A free wheelbarrow! It's waiting for you.", 3500);
+    }
     if (q.id === 1009) this.once(301);
     if (q.type === "ManagementUpgrade" && this.level >= 2) this.researchQuestIntro();
   }
@@ -1787,13 +1885,18 @@ export class Game implements BaseCtx {
       case "RockMineBlock":
       case "MetalMineBlock": {
         const cat = detail === "RockMineBlock" ? "rock" : detail === "MetalMineBlock" ? "metal" : null;
-        const b = this.nearestBlock(from, cat ? (x) => this.st.blocks[x.i].ore.category === cat : undefined);
+        // The opening is about the rice (quest 1001 "Harvest the Rice"): its field first while any is left. Then 1033
+        // "Chop the Bamboo", right after the first upgrade: the trees, where stronger tools show (one chop, not two).
+        const trees = !cat && this.quests?.cur()?.id === 1033;
+        const pick = trees ? (x: Block) => !isCrop(this.st.blocks[x.i].ore) : !cat && this.learning() ? (x: Block) => isCrop(this.st.blocks[x.i].ore) : null;
+        const rice = pick ? this.nearestBlock(from, pick) : null;
+        const b = rice ?? this.nearestBlock(from, cat ? (x) => this.st.blocks[x.i].ore.category === cat : undefined);
         return b ? this.field.center(b, new THREE.Vector3()).setY(0) : null;
       }
       case "Smelter": {
-        // Nothing to deliver yet: go mine first.
+        // Nothing to deliver yet: go mine first (the rice field while the loop is being learnt).
         if (!carried.some((i) => itemKind(i) === "mineral")) {
-          const b = this.nearestBlock(from);
+          const b = (this.learning() && this.nearestBlock(from, (x) => isCrop(this.st.blocks[x.i].ore))) || this.nearestBlock(from);
           if (b) return this.field.center(b, new THREE.Vector3()).setY(0);
         }
         return this.rawPad(carried).clone();
@@ -1862,7 +1965,7 @@ export class Game implements BaseCtx {
     if (oil) return oil;
     const q = this.quests.guided();
     const stuck = this.stuckT >= STUCK_GUIDE;
-    const learning = this.learning() || (this.level === 1 && S.quest.index <= MONEY_TAUGHT) || stuck;
+    const learning = this.learning() || (this.level <= START_STAGE && S.quest.index <= MONEY_TAUGHT) || stuck;
     // In the Machinery Center with nothing to buy there now (no buy / rent quest, or not the cash for
     // it): the door (user 2026-10-22: after the first tool a player stood in the hall with no arrow).
     if (this.inShop && !this.dialogue.open) {
@@ -1901,6 +2004,18 @@ export class Game implements BaseCtx {
       case "SalesStand":
         if (busy) return null;
         return this.earnStep(busy) ?? (this.sales.selling ? cashSpot : this.guideTarget("MineBlock"));
+    }
+    // A house or a machine to go to with the harvest still on your back (user 2026-10-29: "it sent me into the
+    // Workshop without telling me to put the rice away first"): the Mill / Forge, then SELL, first; nothing while
+    // you're still cutting with room on your back. A harvesting quest only sends you to unload with a full back
+    // (it sent the player to the Mill after every tree).
+    if (!this.driving && (holding("mineral") || holding("ingot"))) {
+      const harvest = q.guide.detail === "MineBlock" || q.guide.detail === "RockMineBlock" || q.guide.detail === "MetalMineBlock";
+      if (!harvest) {
+        if (busy) return null;
+        const drop = this.earnStep(false);
+        if (drop) return drop;
+      } else if (me.stack.full) return this.earnStep(false) ?? this.guideTarget(q.guide.detail);
     }
     return this.guideTarget(q.guide.detail);
   }
@@ -2007,9 +2122,14 @@ export class Game implements BaseCtx {
     return Math.hypot(p.x - me.x, p.z - me.z) < CELL * 3;
   }
 
-  /** Stage 1 until the first upgrades are bought (quest 1006): the loop is still being learnt. */
+  /** The first stage until the first upgrades are bought (quest 1006): the loop is still being learnt. */
   private learning(): boolean {
-    return this.level === 1 && S.quest.index <= LOOP_TAUGHT;
+    return this.level <= START_STAGE && S.quest.index <= LOOP_TAUGHT;
+  }
+
+  /** The first stage's opening quests (OPENING_END): one thing at a time. */
+  private opening(): boolean {
+    return this.level <= START_STAGE && S.quest.index <= OPENING_END;
   }
 
   /**
@@ -2522,7 +2642,7 @@ export class Game implements BaseCtx {
         const me = this.controlled().pos;
         const dist = Math.hypot(veh.pos.x - me.x, veh.pos.z - me.z);
         const tag = pin.el.querySelector(".vdist") as HTMLElement | null;
-        const txt = !veh.driven && dist > 6 ? `▼ ${Math.round(dist / 2.5)}m` : "";
+        const txt = veh.pushedBy ? "👷 TAP: TAKE IT" : !veh.driven && dist > 6 ? `▼ ${Math.round(dist / 2.5)}m` : "";
         if (tag && tag.textContent !== txt) tag.textContent = txt;
       }
       if (!veh.empty) this.dryNoted.delete(veh);
@@ -2560,6 +2680,7 @@ export class Game implements BaseCtx {
     for (const b of this.bridges) b.update(dt, this.controlled());
     for (const o of this.extraOil) o.update(dt);
     for (const h of this.harvesters) h.update(dt, this.controlled());
+    this.lendBarrow(dt);
     for (const w of this.workers) {
       w.update(dt);
       // A resting worker says so in a bubble over their head, the bar filling as they rest (user 2026-10-23), and
@@ -2645,7 +2766,7 @@ export class Game implements BaseCtx {
    * player is learning the way (user 2026-10-19): stage 1 until the Sledgehammer quest is done.
    */
   private homeText(me: THREE.Vector3): string {
-    if (this.level > 1 || S.quest.index > HOME_HINT_UNTIL) return "";
+    if (this.level > START_STAGE || S.quest.index > HOME_HINT_UNTIL) return "";
     const d = Math.hypot(me.x - this.homePos.x, me.z - this.homePos.z);
     if (d < 12 || this.inShop) return "";
     const a = { x: 0, y: 0, visible: false };
@@ -2704,6 +2825,36 @@ export class Game implements BaseCtx {
     });
   }
 
+  /** Seconds the wheelbarrow has stood unused by anyone (BARROW_IDLE). */
+  private barrowIdleT = 0;
+
+  /**
+   * The wheelbarrow left alone for BARROW_IDLE seconds goes to the nearest carrier at work (WorkerUnit.takeBarrow): they
+   * fetch it, fill it with loose harvest and take it to the Mill / Forge. Its pin then reads "TAP: TAKE IT", and a tap
+   * (or climbing on) hands it back. A tired carrier leaves it where they stop.
+   */
+  private lendBarrow(dt: number): void {
+    const v = this.vehicles.find((x) => x.key === "wheelbarrow");
+    if (!v || v.pushedBy || this.driving === v || this.inShop || this.deliveries.some((d) => d.v === v) || this.pendingDeliveries.includes(v)) {
+      this.barrowIdleT = 0;
+      return;
+    }
+    if ((this.barrowIdleT += dt) < BARROW_IDLE) return;
+    let best: WorkerUnit | null = null;
+    let bd = Infinity;
+    for (const w of this.workers) {
+      if (w.profile.role === "Mining" || w.barrow || (w.state !== "seek" && w.state !== "work")) continue;
+      const d = w.pos.distanceToSquared(v.pos);
+      if (d < bd) {
+        bd = d;
+        best = w;
+      }
+    }
+    if (!best) return;
+    best.takeBarrow(v);
+    this.barrowIdleT = 0;
+  }
+
   private updateMountAndRefuel(dt: number): void {
     const p = this.player;
     let near: Vehicle | null = null;
@@ -2739,6 +2890,6 @@ export class Game implements BaseCtx {
     // Only a player who steers there climbs on: auto-mine's own walk kept seating them in machines
     // parked by the face, and walking past a dry one (it crawls) is never a wish to drive it; its pin
     // still mounts it (playtest 2026-10-24: four unwanted rides in twenty minutes).
-    if (p.moving && this.input.active && !near.empty && d < near.radius + 0.9) this.mount(near);
+    if (p.moving && this.input.active && !near.empty && !near.pushedBy && d < near.radius + 0.9) this.mount(near);
   }
 }

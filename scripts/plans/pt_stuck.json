@@ -1,0 +1,14 @@
+[
+ {"wait": 1500},
+ {"evalFile": "scripts/plans/pt_helpers.js"},
+ {"eval": "(()=>{const g=__game; const S=g.debug.state(); g.debug.quiet(); S.played=400; S.cash=1e5; g.buyTool('sledgehammer'); S.cash=0; window.__probe=(id,cash)=>{g.debug.skipTo(id); g.quests.cooldown=0; g.quests.started=S.quest.index; S.quest.begun=S.quest.index+'@1'; S.cash=cash; __pt.face('limestone'); __pt.load(__pt.raw('limestone', g.player.stack.capacity)); g.minedAt=g.time; g.touchedAt=g.time; g.stuckT=0; window.__t0=g.time; window.__tr=[]; const iv=setInterval(()=>{ if(g.time-__t0>75){clearInterval(iv); return;} __tr.push(Math.round(g.time-__t0)+'s stuckT '+g.stuckT.toFixed(0)+' q'+g.debug.quest()+' prog '+S.quest.progress+' back '+g.player.stack.count+'/'+g.player.stack.capacity+' arrow '+__pt.where()); }, 400); g.timeScale=8; return 'probing '+id;}; return 'ok'})()"},
+ {"eval": "__probe(1023, 0)"},
+ {"until": "__game.time-__t0>75", "timeout": 60000, "every": 500},
+ {"eval": "(()=>{__game.timeScale=0; const t=__tr; return t.filter((x,i)=>i%3===0).join(' || ')})()"},
+ {"eval": "__probe(1024, 1e5)"},
+ {"until": "__game.time-__t0>75", "timeout": 60000, "every": 500},
+ {"eval": "(()=>{__game.timeScale=0; const t=__tr; return t.filter((x,i)=>i%3===0).join(' || ')})()"},
+ {"eval": "__probe(1026, 0)"},
+ {"until": "__game.time-__t0>75", "timeout": 60000, "every": 500},
+ {"eval": "(()=>{__game.timeScale=0; const t=__tr; return t.filter((x,i)=>i%3===0).join(' || ')})()"}
+]

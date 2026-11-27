@@ -1,0 +1,56 @@
+[
+ {
+  "wait": 1500
+ },
+ {
+  "eval": "(()=>{const g=__game; g.debug.quiet(); g.debug.skipTo(1016); return 'quest '+g.debug.quest()})()"
+ },
+ {
+  "until": "__game.vehicles.some(v=>v.key==='wheelbarrow') && !__game.deliveries.length",
+  "timeout": 30000,
+  "every": 200
+ },
+ {
+  "eval": "(()=>{const g=__game; const v=g.vehicles.find(v=>v.key==='wheelbarrow'); g.debug.crew('Carrying',1); const w=g.workers[0]; const rice=g.st.blocks.find(b=>b.ore.key==='limestone').ore; const c=g.field.blocks.find(b=>b.alive && g.st.blocks[b.i].ore.key==='limestone'); for(let i=0;i<36;i++) g.drops.place(rice.mineralId, c.cx*2.5+((i%6)-3)*0.9, c.cz*2.5+4+Math.floor(i/6)*0.9); g.player.pos.set(-25,0,45); window.__t0=g.time; window.__log=[]; return 'barrow at '+v.pos.x.toFixed(1)+','+v.pos.z.toFixed(1)+' | carrier '+w.profile.name+' role '+w.profile.role+' cap '+w.stack.capacity+' | drops '+g.drops.list.length})()"
+ },
+ {
+  "eval": "(()=>{const g=__game; g.timeScale=4; const v=g.vehicles.find(v=>v.key==='wheelbarrow'); setInterval(()=>{const w=g.workers[0]; __log.push('t'+(g.time-__t0).toFixed(0)+' '+w.state+(w.barrow?(w.toBarrow?' fetching':' PUSHING'):'')+' stack '+w.stack.count+'/'+w.stack.capacity+' barrow '+v.stack.count+' mill q'+g.furnace.pending().length+' tray '+g.furnace.output.count); if(__log.length>400) __log.shift();},1000); return 'ts 4'})()"
+ },
+ {
+  "until": "__game.workers[0].barrow && !__game.workers[0].toBarrow",
+  "timeout": 120000,
+  "every": 250
+ },
+ {
+  "eval": "(()=>{const g=__game; return 'took it after '+(g.time-__t0).toFixed(1)+' s of game time'})()"
+ },
+ {
+  "eval": "(()=>{const g=__game; document.querySelectorAll(\".modal.on button\").forEach(b=>/CLAIM|COLLECT|OK/i.test(b.textContent)&&b.click()); const rice=g.st.blocks.find(b=>b.ore.key===\"limestone\").ore; const c=g.field.blocks.find(b=>b.alive && g.st.blocks[b.i].ore.key===\"limestone\"); for(let k=0;k<48;k++) g.drops.place(rice.mineralId, c.cx*2.5+((k%8)-4)*0.9, c.cz*2.5+4+Math.floor(k/8)*0.9); return \"drops \"+g.drops.list.length+\" cap \"+g.workers[0].stack.capacity})()"
+ },
+ {
+  "until": "__game.vehicles.find(v=>v.key==='wheelbarrow').stack.count>=6",
+  "timeout": 120000,
+  "every": 250
+ },
+ {
+  "eval": "(()=>{const g=__game; g.timeScale=1; const w=g.workers[0]; g.player.pos.set(w.pos.x-4,0,w.pos.z+6); g.stage.follow(w.pos,true); return 'snap'})()"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "eval": "(()=>{document.querySelectorAll(\".modal.on button\").forEach(b=>/CLAIM|COLLECT|OK|CLOSE/i.test(b.textContent)&&b.click()); const g=__game; g.stage.follow(g.workers[0].pos,true); return \"modal \"+!!document.querySelector(\".modal.on\")})()"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "eval": "(()=>{const g=__game; window.__keep=setInterval(()=>{const w=g.workers[0]; g.player.pos.set(w.pos.x+3,0,w.pos.z+5);},50); return \"follow\"})()"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "snap": "barrow_look"
+ }
+]

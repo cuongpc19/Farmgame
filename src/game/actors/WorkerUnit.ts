@@ -9,6 +9,12 @@ import type { Actor } from "../base/Actor";
 import type { BlockField, Block } from "../world/BlockField";
 import type { Drops } from "../world/Drops";
 import type { Seat } from "../base/Buildings";
+import type { Vehicle } from "./Vehicle";
+
+/** How far ahead of the farmhand the wheelbarrow rolls (the player walks this far behind it). */
+const BARROW_AHEAD = 1.6;
+/** Stamina per item delivered by wheelbarrow, against 1 carried by hand (the barrow takes the weight; ours). */
+const BARROW_TIRE = 0.5;
 
 export interface WorkerWorld {
   field: BlockField;
@@ -53,7 +59,17 @@ export class WorkerUnit implements Actor, Miner, Collector {
   readonly pos = new THREE.Vector3();
   facing = Math.PI;
   readonly radius = 0.6;
-  readonly stack: Stack;
+  /** What they carry by hand; `stack` is the wheelbarrow's while they push one. */
+  private readonly hand: Stack;
+  /**
+   * The wheelbarrow this carrier has (Game.lendBarrow, user 2026-10-29: "farmhands who pick things up use the wheelbarrow
+   * when I don't"): first they walk over to it (`toBarrow`), then push it in front of them, collecting into it.
+   */
+  barrow: Vehicle | null = null;
+  private toBarrow = false;
+  get stack(): Stack {
+    return this.barrow && !this.toBarrow ? this.barrow.stack : this.hand;
+  }
   incoming = 0;
   absorb = 1.5;
   power: number;
@@ -89,8 +105,37 @@ export class WorkerUnit implements Actor, Miner, Collector {
     this.pos.copy(spawn);
     this.power = profile.stats.power;
     this.stamina = profile.stats.stamina;
-    this.stack = new Stack(this.model.stackAnchor, Math.max(1, Math.round(profile.stats.cargo * PACE.cargo)), itemColor, { cols: 1, rows: 1, size: 0.75, maxShown: 80, outline: true, ingot: 0.7 });
+    this.hand = new Stack(this.model.stackAnchor, Math.max(1, Math.round(profile.stats.cargo * PACE.cargo)), itemColor, { cols: 1, rows: 1, size: 0.75, maxShown: 80, outline: true, ingot: 0.7 });
   }
+
+  /** Go and fetch the wheelbarrow (it counts as theirs at once: the player's tap takes it back). */
+  takeBarrow(v: Vehicle): void {
+    this.barrow = v;
+    this.toBarrow = true;
+    v.pushedBy = this;
+    this.release();
+    this.state = "seek";
+  }
+
+  /** Let go of the wheelbarrow where it stands, its load still in it; back to carrying by hand. */
+  dropBarrow(): void {
+    const v = this.barrow;
+    if (!v) return;
+    v.pushedBy = null;
+    v.moving = false;
+    // Back to its own load size (it may hold more than that for now: the player unloads it as usual).
+    if (!this.toBarrow) v.refresh();
+    this.barrow = null;
+    this.toBarrow = false;
+    this.carried = 0;
+    if (this.state === "work" || this.state === "deliver") this.state = "seek";
+  }
+
+  /** The spot behind the wheelbarrow's handles. */
+  private handles(v: Vehicle, out: THREE.Vector3): THREE.Vector3 {
+    return out.set(v.pos.x - Math.sin(v.facing) * BARROW_AHEAD, 0, v.pos.z - Math.cos(v.facing) * BARROW_AHEAD);
+  }
+  private tmp = new THREE.Vector3();
 
   accepts = (i: number) => itemKind(i) === "mineral";
 
@@ -229,7 +274,7 @@ export class WorkerUnit implements Actor, Miner, Collector {
       this.interval = interval(k);
     } else {
       const k = key ?? "woodenCarrier";
-      this.stack.capacity = Math.max(1, Math.round(st.cargo * PACE.cargo * (cargoBase(k) / 5)));
+      this.hand.capacity = Math.max(1, Math.round(st.cargo * PACE.cargo * (cargoBase(k) / 5)));
     }
   }
 
@@ -247,6 +292,7 @@ export class WorkerUnit implements Actor, Miner, Collector {
     if (buffClock() < buffs.staminaUntil) return;
     this.stamina -= n;
     if (this.stamina <= 0) {
+      this.dropBarrow();
       this.release();
       this.state = "tired";
       this.seat = this.w.claimSeat(this);
@@ -256,6 +302,27 @@ export class WorkerUnit implements Actor, Miner, Collector {
   update(dt: number): void {
     this.clock += dt;
     const miner = this.profile.role === "Mining";
+    // On the way to the wheelbarrow: to its handles, then whatever was in hand goes into it.
+    if (this.barrow && this.toBarrow && this.state !== "tired" && this.state !== "resting") {
+      const v = this.barrow;
+      if (this.walkTo(this.handles(v, this.tmp), dt, 0.5) || this.noWay) {
+        if (this.noWay) return void (this.dropBarrow(), this.animate(dt));
+        this.toBarrow = false;
+        this.facing = v.facing;
+        // The barrow adds to what they can carry: its load plus their own (a good carrier's hands can hold more than it).
+        v.stack.capacity += this.hand.capacity;
+        for (let i = this.hand.items.length - 1; i >= 0 && !v.stack.full; i--) {
+          const it = this.hand.items[i];
+          if (v.accepts(it)) {
+            this.hand.take((x) => x === it);
+            v.stack.push(it);
+          }
+        }
+        this.state = "seek";
+      }
+      this.animate(dt);
+      return;
+    }
     switch (this.state) {
       case "seek":
         if ((this.seekWait -= dt) > 0) break;
@@ -338,8 +405,8 @@ export class WorkerUnit implements Actor, Miner, Collector {
         // One house after the other: the Mill's pad leaves the metals and gems on the back for the Forge.
         if (this.stack.count > 0) this.padAt.copy(this.w.padFor(this.stack.items[0]));
         if (this.walkTo(this.padAt, dt, 0.6) && this.stack.count === 0 && this.incoming === 0) {
-          // Data §12.10: every delivered item costs 1 stamina (not every trip).
-          this.tire(Math.max(1, this.carried));
+          // Data §12.10: every delivered item costs 1 stamina (not every trip); half of it by wheelbarrow.
+          this.tire(Math.max(1, Math.round(this.carried * (this.barrow ? BARROW_TIRE : 1))));
           this.carried = 0;
           if (this.state === "deliver") this.state = "seek";
         } else this.carried = Math.max(this.carried, this.stack.count);
@@ -381,6 +448,10 @@ export class WorkerUnit implements Actor, Miner, Collector {
     const m = this.model;
     m.root.position.copy(this.pos);
     m.root.rotation.y = this.facing;
+    // Pushing: the wheelbarrow rolls in front, hands on its handles.
+    const pushing = !!this.barrow && !this.toBarrow;
+    if (pushing) this.barrow!.pushTo(this.pos.x + Math.sin(this.facing) * BARROW_AHEAD, this.pos.z + Math.cos(this.facing) * BARROW_AHEAD, this.facing);
+    m.hold = pushing;
     const moving = this.state === "seek" || this.state === "deliver" || this.state === "tired" || (this.state === "work" && this.stuckT === 0 && this.pos.distanceToSquared(this.goal) > 0.5);
     this.sinceHit += dt;
     if (this.block) m.motion = motionOfOre(this.block.ore);
@@ -391,10 +462,11 @@ export class WorkerUnit implements Actor, Miner, Collector {
     m.activity = seated;
     m.stride = this.speed / 3.5;
     m.update(dt);
-    this.stack.update(dt);
+    this.hand.update(dt);
   }
 
   dispose(scene: THREE.Scene): void {
+    this.dropBarrow();
     this.release();
     scene.remove(this.model.root);
   }

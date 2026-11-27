@@ -1,0 +1,1 @@
+(() => { const g = __game; window.__hits = {}; const m = g.mining; const orig = m.mine.bind(m); m.mine = (who, dt) => { const b = orig(who, dt); if (b && who === g.player) { const k = g.st.blocks[b.i].ore.key; const e = (window.__hits[k] ??= { hits: 0, kills: 0 }); e.hits++; if (!b.alive) e.kills++; } return b; }; return "hook"; })()

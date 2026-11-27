@@ -1,0 +1,11 @@
+[
+ {"wait": 1500},
+ {"evalFile": "scripts/plans/pt_helpers.js"},
+ {"eval": "(()=>{const g=__game; return __pt.spots().map(([k,p])=>k+'('+p.x.toFixed(1)+','+p.z.toFixed(1)+')').join(' ')+' | player '+g.player.pos.x.toFixed(1)+','+g.player.pos.z.toFixed(1)+' | baseLine '+g.baseLine+' | blocks '+g.field.blocks.length+' | fps? ' })()"},
+ {"eval": "__pt.line()"},
+ {"eval": "(()=>{const g=__game; return JSON.stringify({cap:g.player.stack.capacity, power:g.player.power, interval:g.player.interval, speed:g.player.speed, played:g.debug.state().played, cash:g.debug.state().cash, timeScale:g.timeScale, dialogues:g.debug.state().dialogues.length, quests:g.debug.quests().slice(0,32)})})()"},
+ {"snap": "pt_probe_boot"},
+ {"eval": "(()=>{const t0=performance.now(); const g=__game; return new Promise(r=>{const s=g.time; setTimeout(()=>r('sim s per real 5s at timeScale 1: '+(g.time-s).toFixed(2)),5000)})})()"},
+ {"eval": "(()=>{const g=__game; g.stage._render=g.stage.render; g.stage.render=()=>{}; g.timeScale=10; const s=g.time; return new Promise(r=>setTimeout(()=>r('no-render ts10: sim s per real 5s: '+(g.time-s).toFixed(2)),5000))})()"},
+ {"eval": "(()=>{const g=__game; g.timeScale=30; const s=g.time; return new Promise(r=>setTimeout(()=>r('no-render ts30: sim s per real 5s: '+(g.time-s).toFixed(2)),5000))})()"}
+]

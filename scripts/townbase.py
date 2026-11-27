@@ -60,19 +60,71 @@ def moves(st, hx, hz):
     if u == MOVES["forge"][0] and fx == 18: return MOVES
     return {"workerBuilding": (max(0, u - 12), 1), "machineryShop": (u - 8, 5), "upgradeBuilding": (u - 4, 5), "forge": (u, 5), "salesStand": (u, 1), "oilStation": (max(0, u - 6), 1)}
 
-def town_base(st):
+# A stage's own town (user 2026-10-29, the game now starts on stage 2: "lay the houses out more evenly, all of them near
+# where the work is, easy to walk between, nothing cutting across"). Stage 2's fields open at the east end of its base
+# (the mirror put the neck there), so the Farm Shop, the Farmhands' House, the fuel station and the Noodle Stall stood
+# 15-24 cells from it. Here the houses move east and two cliff tiles east of the base become base, so every house
+# stands within ~13 cells of the fields' mouth; the west end keeps one column of tiles as the machines' parking (the
+# yard under the fields has room for two or three) and its last tiles become farmyard lawn. The core stays: Forge |
+# lane | Mill, SELL at the bottom of the lane; a second lane runs down east of the Mill; neither lane has anything on
+# it (no parking, lamps or fence).
+#   "lawn": base tiles that turn to lawn, "open": cliff tiles that turn to base, "at": building min corners,
+#   "cafeteria": the restaurant (cafeteriaTruck) and its three spots, "spawns" / "props": moved points,
+#   "lanes": [x, width] columns kept clear from the road to the fields.
+PLANS = {
+    2: {
+        "lawn": [(485, 476), (485, 480)],
+        "open": [(513, 476), (513, 480)],
+        "at": {"upgradeBuilding": (494, 481), "forge": (498, 481), "salesStand": (498, 477), "workerBuilding": (503, 477),
+               "machineryShop": (509, 481), "oilStation": (509, 477)},
+        "cafeteria": {"cafeteriaTruck": (513, 481), "cafeteriaTable1": (513, 479), "cafeteriaTable2": (515, 479), "cafeteriaTable3": (514, 477)},
+        "spawns": {"workerSpawnPoint": (512, 480)},
+        "props": {"workerRecoverPoint": (512, 479)},
+        "lanes": [(501, 2), (507, 2)],
+    },
+}
+
+
+def retile(st, plan):
+    """The plan's base tiles turn to lawn and its cliff tiles to base (both lists of 4x4 tile corners)."""
+    a = st["areas"]
+    gone = set(plan.get("lawn", []))
+    for key in ("home", "ground"):
+        a[key] = [t for t in a[key] if (t["x"], t["z"]) not in gone]
+    a.setdefault("lawn", []).extend({"x": x, "z": z, "w": TILE, "h": TILE} for x, z in sorted(gone))
+    opened = set(plan.get("open", []))
+    a["obstacle"] = [t for t in a["obstacle"] if (t["x"], t["z"]) not in opened]
+    a["home"].extend({"x": x, "z": z, "w": TILE, "h": TILE} for x, z in sorted(opened))
+
+
+def town_base(st, n=None):
+    plan = PLANS.get(n)
+    if plan: retile(st, plan)
     home = st["areas"]["home"]
     hx, hz = min(t["x"] for t in home), min(t["z"] for t in home)
+    hx1 = max(t["x"] + t.get("w", TILE) for t in home)
     # Base rows only: below the first quarry row (and never more than 12 rows up from home).
     mouth = min(min(b["z"] for b in st["blocks"]), hz + 12)
     walk = {c for c in tiles(st["areas"]["ground"] + home) if c[1] < mouth} - tiles([r for r in st["areas"]["obstacle"]])
     if not any(b["type"] == "forge" for b in st["buildings"]):
         st["buildings"].append({"type": "forge", "x": 0, "z": 0, "w": 3, "h": 3, "rotY": 0})
     by = {b["type"]: b for b in st["buildings"]}
-    for t, (dx, dz) in moves(st, hx, hz).items():
+    at = plan["at"] if plan else {t: (hx + dx, hz + dz) for t, (dx, dz) in moves(st, hx, hz).items()}
+    for t, (x, z) in at.items():
         b = by[t]
-        b["x"], b["z"] = hx + dx, hz + dz
+        b["x"], b["z"] = x, z
         b.pop("worldCenter", None)
+    if plan:
+        for c in st["cafeteria"]:
+            if c["type"] in plan["cafeteria"]:
+                c["x"], c["z"] = plan["cafeteria"][c["type"]]
+                c.pop("worldCenter", None)
+                c.pop("offset", None)
+        for key, moved in (("spawns", plan.get("spawns", {})), ("props", plan.get("props", {}))):
+            for p in st[key]:
+                if p["type"] in moved:
+                    p["x"], p["z"] = moved[p["type"]]
+                    p.pop("worldCenter", None)
 
     # What must stay clear: footprints, the pad row in front of each building, the trading
     # house's SELL / CASH pads, BUY dock and price board, the storage, rails and spawns.
@@ -94,10 +146,18 @@ def town_base(st):
 
     # Sanity: moved buildings sit on walkable base tiles and overlap nothing.
     names = list(foot)
+    if plan:
+        for c in st["cafeteria"]: foot[c["type"]] = cells(c["x"], c["z"], c.get("w", 1), c.get("h", 1))
+    names = list(foot)
     for i, a in enumerate(names):
-        if a in MOVES and not foot[a] <= walk: raise SystemExit(f"town_base: {a} leaves the base tiles")
+        if a in at and not foot[a] <= walk: raise SystemExit(f"town_base: {a} leaves the base tiles")
         for b in names[i + 1:]:
             if foot[a] & foot[b]: raise SystemExit(f"town_base: {a} overlaps {b}")
+    lanes = set()
+    for x, w in (plan or {}).get("lanes", []):
+        lanes |= cells(x, hz, w, mouth - hz)
+    on = [k for k, f in foot.items() if f & lanes]
+    if on: raise SystemExit(f"town_base: {on} stand on a lane")
 
     # The player starts on open ground: a spawn the moved buildings landed on goes to the nearest
     # free cell (stage 2's sat inside the Upgrade building, stage 3's on the ore storage).
@@ -112,7 +172,7 @@ def town_base(st):
     # Vehicle spots: free base cells nearest the player's spawn, two cells apart, never on the
     # avenue between the trading house / Upgrade and the quarry (the way everyone walks).
     fx = by["furnace"]["x"]
-    reserved |= cells(s["x"] + 3, hz, fx - s["x"] - 3, mouth - hz)
+    reserved |= lanes if plan else cells(s["x"] + 3, hz, fx - s["x"] - 3, mouth - hz)
     free = sorted((c for c in walk if c not in reserved and cells(c[0] - 1, c[1] - 1, 3, 3) <= walk),
                   key=lambda c: ((c[0] - ps["x"]) ** 2 + (c[1] - ps["z"]) ** 2, c))
     spots = []
@@ -137,6 +197,17 @@ def town_base(st):
     lamps = [(hx + 1, hz), (min(s["x"] - 6, o["x"] - 2), hz), (s["x"] + 10, hz), (hx + 27, hz)] + [
         c for c in ((s["x"] - 1, hz + 8), (fx - 1, hz + 8)) if c in walk]
     lamps = [(x, z) for x, z in lamps if not (z == hz and w["z"] == hz + 1 and w["x"] - 1 <= x <= w["x"] + 3)]
+    if plan:
+        # A town of its own: the fence along the road from end to end, open in front of every road-row building's
+        # pads, the trading house (price board and BUY dock), restaurant spots by the road and the lanes; lamps at
+        # the fence ends and at the lanes' top corners on open ground.
+        gap = set(range(s["x"] - 5, s["x"] + 9)) | {x for x, z in lanes}
+        for b in st["buildings"] + st["cafeteria"]:
+            if b["z"] == hz + 1: gap |= set(range(b["x"] - 1, b["x"] + b.get("w", 1) + 1))
+        fence = [{"type": "metalBarrier", "x": x, "z": hz, "w": 1, "h": 1, "rotY": 90} for x in range(hx, hx1, 2) if x not in gap]
+        solid = set().union(*foot.values()) | lanes
+        tops = [(x + dx, hz + 8) for x, wd in plan.get("lanes", []) for dx in (-1, wd)]
+        lamps = [c for c in [(hx + 1, hz), (hx1 - 1, hz)] if c[0] not in gap] + [c for c in tops if c in walk and c not in solid]
     lamp = [{"type": "streetLamp", "x": x, "z": z, "w": 1, "h": 1, "rotY": 0} for x, z in lamps]
     st["props"] = keep + fence + lamp
     return st

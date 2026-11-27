@@ -1,4 +1,4 @@
-import { EQUIP, MANAGEMENT, ORIGIN, PACE, STAGES, UPGRADES, stageIndexOf, stageMult, type StageDef } from "./data";
+import { EQUIP, MANAGEMENT, ORIGIN, PACE, STAGES, START_STAGE, UPGRADES, questIndexFrom, START_LEVEL, stageIndexOf, stageMult, type StageDef } from "./data";
 import { load, save } from "./save";
 
 /** Items in flight between machines, saved so a reload doesn't lose them. */
@@ -104,6 +104,12 @@ export interface SaveData {
    * cloud save, so one player on two browsers counts once (the device code is per browser).
    */
   sid?: string;
+  /**
+   * The quest chain this save's index points into: 2 = the game starts on stage START_STAGE (2026-10-29), 3 = the slower
+   * opening of that evening (data.ts SKIP_QUESTS), 4 = the first upgrade right after the Mill (that night, MOVE_AFTER).
+   * Older saves are moved over on load (`fromBefore1029`, `questIndexFrom`).
+   */
+  qv?: number;
 }
 
 export function freshRun(level: number): StageRun {
@@ -111,8 +117,11 @@ export function freshRun(level: number): StageRun {
   return { stageIndex, level, sold: 0, broken: "", rentals: [], spent: 0, cashbackClaimed: 0, structures: [], workers: [], clearHinted: false, earned: 0, mined: {}, hauled: {}, layout: STAGES[stageIndex]?.layout };
 }
 
-/** Cash for a player whose quarry got a new map under them (user 2026-10-24: $3,500, old build or new). */
-export const MAP_GIFT = 3500;
+/**
+ * Cash for a player whose quarry got a new map under them (Quarry Crush, user 2026-10-24: $3,500). The farm game gives none
+ * (user 2026-10-29: "no more free 3,500"): the progress still carries over, and the toast says so.
+ */
+export const MAP_GIFT = 0;
 
 /** The quarry was redrawn since this save: its layout id changed (2026-10-19 stage 1's fan, 2026-10-24 stages 2-10). */
 function redrawn(run: StageRun): boolean {
@@ -164,32 +173,84 @@ function nearestBroken(stage: StageDef, n: number): string {
   return String.fromCharCode(...bits);
 }
 
+/**
+ * What a new player starts with (user 2026-10-29: "start on level 2; there they have already bought from the shop and
+ * upgraded quite a few levels"): stage START_STAGE as if stage 1 were done. The Steel Tools in hand (the Chainsaw and
+ * the Harvest Pack stay to buy: stage 2's quests ask for the first), the free wheelbarrow delivered when its quest
+ * (1016) comes up, a few minutes in (same evening: "the wheelbarrow a bit later"; it used to wait at the base),
+ * the upgrade levels in START_LEVEL, stage 1's clear reward in Gear (550, the research quest 1038 spends it), the
+ * Tractor counted as rented once (shop items wait on that), and stage 1's lines about things already done counted as
+ * heard (the shop, the first tool, the first rental: 501 would put a spotlight on the wheelbarrow at the first second).
+ * And $1,000 in the pocket, so the first visit to the Workshop buys several upgrades at once (same day: "buying anything
+ * is easy, exciting from the first second").
+ */
+const KIT = {
+  cash: 1000,
+  owned: ["pickaxe", "woodenCarrier", "sledgehammer"],
+  unlocked: ["pickaxe", "woodenCarrier", "sledgehammer", "wheelbarrow", "hydraulicBreaker"],
+  gear: 550,
+  heard: [101, 301, 302, 401, 501, 502, 804],
+};
+
 function fresh(): SaveData {
   return {
     v: 1,
-    cash: 0,
+    cash: KIT.cash,
     gems: 0,
-    gear: 0,
+    gear: KIT.gear,
     upgrades: {},
-    owned: ["pickaxe", "woodenCarrier"],
-    equipMining: "pickaxe",
+    owned: [...KIT.owned],
+    equipMining: "sledgehammer",
     equipCarrying: "woodenCarrier",
     quest: { index: 0, progress: 0 },
-    dialogues: [],
-    unlocked: ["pickaxe", "woodenCarrier"],
+    dialogues: [...KIT.heard],
+    unlocked: [...KIT.unlocked],
     mgmt: { done: [], research: null },
-    run: freshRun(1),
+    run: freshRun(START_STAGE),
     gift: 0,
+    qv: 4,
+  };
+}
+
+const union = (a: (string | number)[] | undefined, b: (string | number)[]) => [...new Set([...(a ?? []), ...b])];
+
+/**
+ * A save from before the game started on stage 2. On stage 1: the new start, keeping what was earned (cash, gems,
+ * Gear, upgrades, tools, research, the comeback calendar); stage 1's map is not played any more. Further on, or a save
+ * of that afternoon's chain (qv 2): the quest index moves into today's chain (`questIndexFrom`).
+ */
+function fromBefore1029(d: SaveData): SaveData {
+  const level = d.run?.level ?? (d.run?.stageIndex ?? 0) + 1;
+  if (level > 1 || (d.qv ?? 0) >= 2) {
+    const index = questIndexFrom(d.quest?.index ?? 0, d.qv);
+    const same = index === (d.quest?.index ?? 0);
+    return { ...d, quest: { ...d.quest, index, progress: same ? d.quest.progress : 0, begun: undefined }, qv: 4 };
+  }
+  const f = fresh();
+  return {
+    ...d,
+    ...f,
+    cash: Math.max(d.cash ?? 0, f.cash),
+    gems: d.gems ?? 0,
+    gear: Math.max(d.gear ?? 0, f.gear),
+    upgrades: d.upgrades ?? {},
+    owned: union(d.owned, f.owned) as string[],
+    unlocked: union(d.unlocked, f.unlocked) as string[],
+    dialogues: union(d.dialogues, f.dialogues) as number[],
+    equipMining: d.equipMining && d.equipMining !== "pickaxe" ? d.equipMining : f.equipMining,
+    equipCarrying: d.equipCarrying ?? f.equipCarrying,
+    mgmt: d.mgmt ?? f.mgmt,
   };
 }
 
 export const S: SaveData = (() => {
-  const d = load<SaveData | null>("save", null);
-  if (!d || d.v !== 1) return fresh();
+  const raw = load<SaveData | null>("save", null);
+  if (!raw || raw.v !== 1) return fresh();
+  const d = raw.qv === 4 ? raw : fromBefore1029(raw);
   const level = d.run?.level ?? (d.run?.stageIndex ?? 0) + 1;
   // gift: saves from before the welcome boosts are past the start; they get none.
   const run: StageRun = { ...freshRun(level), layout: undefined, ...d.run, level };
-  const newMap = redrawn(run) ? { cash: (d.cash ?? 0) + MAP_GIFT, mapGift: MAP_GIFT } : {};
+  const newMap = redrawn(run) && MAP_GIFT > 0 ? { cash: (d.cash ?? 0) + MAP_GIFT, mapGift: MAP_GIFT } : {};
   return { ...fresh(), ...d, gift: d.gift ?? 3, run: relayout(run), ...newMap };
 })();
 
@@ -241,14 +302,6 @@ export function stageNumber(): number {
 
 /* ---------- upgrades ---------- */
 
-/**
- * Levels an upgrade starts at (ours). The wheelbarrow comes as if upgraded 4 times: Lv.5, cargo 29
- * (user 2026-10-22: next to the boosts it felt worth little). The pickaxe as if upgraded 5 times (Lv.6, power 12 x
- * PICKAXE_MUL = 25.2: limestone in 2 hits)
- * and the wooden carrier 4 times (Lv.5, cargo 9): user 2026-10-27, "from the first second, smash and carry more".
- * Saves below that are lifted to it.
- */
-const START_LEVEL: Record<string, number> = { wheelBarrowCargo: 4, pickaxeAttackPower: 5, woodenCarrierCargo: 4 };
 
 export function level(key: string): number {
   return Math.max(S.upgrades[key] ?? 0, START_LEVEL[key] ?? 0);

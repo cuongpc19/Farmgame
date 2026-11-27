@@ -1,0 +1,15 @@
+[
+ {"wait": 1500},
+ {"evalFile": "scripts/plans/pt_helpers.js"},
+ {"eval": "(()=>{const g=__game; const S=g.debug.state(); g.debug.quiet(); S.played=400; window.__setq=(id)=>{g.debug.skipTo(id); g.quests.started=S.quest.index; g.quests.cooldown=0; S.quest.begun=S.quest.index+'@1'; g.directT=0;}; return 'ok'})()"},
+ {"eval": "(()=>{const g=__game; const S=g.debug.state(); __setq(1006); S.cash=200; __pt.put({x:3,z:6.5}); __pt.load(__pt.raw('limestone', g.player.stack.capacity)); g.timeScale=0.05; return '1006 full back of rice in the field, $200 -> '+__pt.where()})()"},
+ {"wait": 1500},
+ {"snap": "pt_shot_1006_fullback_workshop"},
+ {"eval": "(()=>{const g=__game; const S=g.debug.state(); __setq(1005); S.cash=200; __pt.face('limestone'); __pt.load(__pt.raw('limestone', 8)); g.minedAt=g.time; return '1005 mining rice with 8 on back -> '+__pt.where()})()"},
+ {"wait": 1500},
+ {"snap": "pt_shot_1005_mining_workshop"},
+ {"eval": "(()=>{const g=__game; const S=g.debug.state(); __setq(1027); S.cash=0; __pt.put({x:3,z:6.5}); __pt.load(__pt.raw('limestone', g.player.stack.capacity)); return '1027 (worker building locked here, cost undefined) -> '+__pt.where()})()"},
+ {"eval": "(()=>{const g=__game; const S=g.debug.state(); __setq(1026); S.cash=0; __pt.put({x:3,z:6.5}); __pt.load(__pt.raw('limestone', g.player.stack.capacity)); g.stuckT=40; return '1026 full back, stuck 40 s -> '+__pt.where()})()"},
+ {"wait": 1500},
+ {"snap": "pt_shot_1026_fullback_stuck_noarrow"}
+]

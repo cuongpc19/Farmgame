@@ -346,6 +346,56 @@ def variant(orig, n, toward=1):
     return st
 
 
+# The plot a new game starts on, laid out for its quests (user 2026-10-29 night: "a small rice field just for the first
+# harvest, then trees that take two chops; the upgrade makes them much quicker; then the big trees and the rocks are slow
+# again; then a new tool that feels completely different. Lay the map out to fit the quests, so the player feels the
+# progress"). Rings by walking depth from the base, each one a step harder: `rice` cells at the front (one swipe a
+# cell), then the groups in `order`: bamboo (90 HP: two chops with the starting Steel Tools, one after the first
+# upgrade), the big orange trees with copper rocks among them (120 / 90 HP: two chops again until the next upgrades),
+# then silver, gold and the emeralds deepest (480-1350 HP: slow with Steel Tools, where the Chainsaw comes in). Each
+# kind keeps its count (the rice comes out of the bamboo); the rings' edges wander with seeded noise, so they read as
+# groves rather than stripes. (2026-10-29 afternoon it was only a 30-cell rice field on the original's depth profile.)
+RINGS = {2: {"rice": 16, "base": "sandstone", "order": [["sandstone"], ["dunite", "copper"], ["silver"], ["gold"], ["emerald"]]}}
+
+
+def rings(st, n):
+    """RINGS[n]: the rice patch nearest the base, drawn toward the middle of the front row (one patch a few rows deep,
+    not a strip across the mouth), then every other block by its walking depth plus noise gets the next ore of the
+    ring order (a group's ores shuffled together). Only ores change; the layout id gets "-rings" so saved quarries of
+    the old one are redrawn (relayout in state.ts keeps the share broken)."""
+    plan = RINGS.get(n)
+    if not plan: return st
+    home = set()
+    for t in st["areas"]["home"]: home |= cells(t["x"], t["z"], t.get("w", TILE), t.get("h", TILE))
+    d = bfs(passable(st), list(home))
+    far = max(d.values()) + 1
+    walk = lambda b: d.get((b["x"], b["z"]), far)
+    front = min(walk(b) for b in st["blocks"])
+    first = [b["x"] for b in st["blocks"] if walk(b) == front]
+    mid = sorted(first)[len(first) // 2]
+    count = collections.Counter(b["ore"] for b in st["blocks"])
+    rice = sorted(st["blocks"], key=lambda b: (walk(b) - front + abs(b["x"] - mid) * 0.5, abs(b["x"] - mid), b["x"]))[:plan["rice"]]
+    picked = {id(b) for b in rice}
+    for b in rice: b["ore"] = "limestone"
+    count[plan["base"]] -= plan["rice"]
+    noise = value_noise(7000 + n, 5.0)
+    rest = sorted((b for b in st["blocks"] if id(b) not in picked), key=lambda b: (walk(b) + noise(b["x"], b["z"]) * 2.5, b["x"], b["z"]))
+    r = random.Random(9000 + n)
+    queue = []
+    for group in plan["order"]:
+        items = [o for o in group for _ in range(count[o])]
+        r.shuffle(items)
+        queue += items
+    left = [o for o in count for _ in range(count[o]) if not any(o in g for g in plan["order"])]
+    queue += left
+    assert len(queue) == len(rest), (len(queue), len(rest))
+    for b, o in zip(rest, queue): b["ore"] = o
+    by_ore = collections.Counter(b["ore"] for b in st["blocks"])
+    st["totals"]["resolved"]["byOre"] = dict(by_ore.most_common())
+    st["layoutId"] += "-rings"
+    return st
+
+
 def open_front(st):
     """Cliff between the base and its quarry becomes ground (user 2026-10-21, stage 2: "rocks you
     can't break block the way from the houses to the quarry"). Mirroring moves the quarry's neck off
@@ -396,7 +446,7 @@ def write(n):
     pref = 1 if not rails or rails[0]["railWaypoints"][-1][0] + 1 < f["x"] + 1.5 else -1
     for toward in (pref, -pref):
         try:
-            st = slim(open_front(town_base(variant(orig, n, toward))))
+            st = slim(open_front(town_base(rings(variant(orig, n, toward), n), n)))
             break
         except SystemExit as e:
             last = e

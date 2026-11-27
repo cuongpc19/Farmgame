@@ -1,0 +1,10 @@
+[
+ {"wait": 1500},
+ {"eval": "(()=>{const g=__game; g.debug.quiet(); document.querySelectorAll('.hud, .toast').forEach(e=>e.style.opacity='0'); const at=(window.__at||[508,492]); g.player.pos.set((at[0]-500)*2.5,0,(500-at[1])*2.5); g.stage.follow(g.player.pos,true); g.stage.zoom(window.__zoom||2.6); return 'ok'})()"},
+ {"wait": 2500},
+ {"snap": "base_wide"},
+ {"eval": "(()=>{const g=__game; g.stage.zoom(3.6); return true})()"},
+ {"wait": 2500},
+ {"snap": "base_far"},
+ {"eval": "(()=>{const g=__game; const P=(n,p)=>n+' '+((p.x/2.5)+500).toFixed(1)+','+(500-p.z/2.5).toFixed(1); return [P('mill',g.furnace.zone.center),P('forge',g.forge.zone.center),P('workshop',g.upgradeB.zone.center),P('shop',g.shopB.zone.center),P('farmhands',g.workerB.zone.center),P('sell',g.sales.zone.center),P('cash',g.sales.moneyPos),P('fuel',g.oil.zone.center)].join(' | ')})()"}
+]

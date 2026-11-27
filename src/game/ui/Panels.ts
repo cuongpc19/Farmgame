@@ -1,4 +1,4 @@
-import { EQUIP, PACE, UPGRADES, UPGRADE_OWNER, type EquipDef } from "../data";
+import { EQUIP, PACE, UPGRADES, UPGRADE_OWNER, shownLevel, type EquipDef } from "../data";
 import { S, level, nextPrice, upValue, upValue2, equipPrice, stageNumber } from "../state";
 import { fmt } from "./Hud";
 import breakerPic from "../../assets/icons/hydraulicBreaker.png?inline";
@@ -128,6 +128,13 @@ export class UpgradePanel extends Sheet {
    * User 2026-10-24: players who had saved 100-200 for the Sledgehammer spent it here and quit.
    */
   saving: (() => string | null) | null = null;
+  /**
+   * What the next level does, in the player's words ("Bamboo: 2 chops → 1"), from Game (it knows the plot's blocks);
+   * null: say nothing. User 2026-10-29 night: an upgrade must feel like it means something.
+   */
+  effect: ((key: string, level: number) => string | null) | null = null;
+  /** The row to point out now (the first upgrade, quest 1006: the tool in hand), or null. */
+  hot: (() => string | null) | null = null;
 
   constructor(host: HTMLElement) {
     super(host, "WORKSHOP");
@@ -162,12 +169,14 @@ export class UpgradePanel extends Sheet {
       const nxt = price === null ? "MAX" : this.val(k, L + 1);
       const can = price !== null && S.cash >= price;
       const name = OWNER_NAME[owner] ?? EQUIP[owner]?.name ?? owner;
-      const rec = k === "woodenCarrierCargo" && L < 3 ? `<div class="rec">Recommended</div>` : "";
-      return `<div class="row">${rec}
+      const hot = this.hot?.() === k;
+      const rec = hot ? `<div class="rec">★ BEST PICK</div>` : k === "woodenCarrierCargo" && L < 3 ? `<div class="rec">Recommended</div>` : "";
+      const eff = price === null ? null : this.effect?.(k, L);
+      return `<div class="row${hot ? " hot" : ""}">${rec}
         <div class="r-ico">${ICON[owner] ?? "⬆️"}</div>
         <div class="r-mid"><div class="r-name">${name}</div><div class="r-sub">${u.name}</div>
-          <div class="r-lv"><span>Lv.${L + 1}</span><b>›</b><em>Lv.${L + 2}</em></div>
-          <div class="r-lv"><span>${cur}</span><b>›</b><em>${nxt}</em></div></div>
+          <div class="r-lv"><span>Lv.${shownLevel(k, L)}</span><b>›</b><em>Lv.${shownLevel(k, L + 1)}</em></div>
+          <div class="r-lv"><span>${cur}</span><b>›</b><em>${nxt}</em></div>${eff ? `<div class="r-eff">${eff}</div>` : ""}</div>
         <button class="r-buy ${can ? "" : "off"}" data-up="${k}"${price === null ? "" : ` data-price="${price}"`}>${price === null ? "MAX" : `<i class="ico cash"></i>${fmt(price)}`}</button>
       </div>`;
     });

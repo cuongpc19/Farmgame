@@ -28,6 +28,69 @@ Quarry Crush's (furnace = the Mill, trading house = the Market, oil = fuel, quar
   house (`WorkerWorld.padFor`); transit saves `forgeQueue` / `forgeOut`. The Forge is a new building type placed by
   `scripts/townbase.py` (north row Farm Shop · Workshop · Forge · Mill, south row Farmhands' House · Fuel · price board ·
   Market). Stage 1 mixes orange trees, pines and maples into the bamboo (`stagegen.py` TREE_MIX, layout v4).
+- **Open work: `docs/PENDING.md`** (paused 2026-10-29 at night; nothing of that day is committed yet).
+- **A new game starts on stage 2** (user 2026-10-29: "start on level 2, drop level 1; there they have already bought from
+  the shop and upgraded quite a few levels", "exciting from the first second, buying anything is easy"): `START_STAGE` in
+  data.ts. The kit (`KIT` in state.ts `fresh`): Steel Tools owned and in hand, $1,000, 550 Gear (stage 1's clear reward;
+  quest 1038 spends it), the Tractor counted as rented once, stage 1's lines about the shop / first tool / first rental heard;
+  the starting upgrade levels are `START_LEVEL` (data.ts). A toast at the start says why ("Farm 1 is harvested! Your Steel
+  Tools, upgrades and $1,000 come with you", flag -16001). The Chainsaw and the Harvest Pack stay to buy. Stage 1's map only
+  comes back as level 11. Older saves (`qv` below 4, `fromBefore1029`): on stage 1 they restart on stage 2 with their cash,
+  upgrades, tools and research kept; further on the quest index moves into today's chain (`questIndexFrom`, one old chain
+  per `qv`). `?stage=N` counts contracts from START_STAGE.
+- **The quest chain on stage 2** (qv 4, same night; user: "the start too fast, task after task", "hiring two minutes later",
+  "the wheelbarrow a bit later", "in the first minute the player upgrades once and feels it means a lot", "lay the map out to
+  fit the quests"): 1001 Harvest the Rice x10 · 1003 to the Mill x20 · **1006 Upgrade at the Workshop x1** (paid from the kit's
+  cash; the Workshop points at the tool in hand, see below) · 1033 Chop the Bamboo x20 (the arrow leads to the trees: one chop
+  each now) · 1004 Sell x10 · 1016 Push the Wheelbarrow (the free wheelbarrow is delivered when this comes up, `onQuestStart`;
+  its "Collect Your Cash" wait for the first sale's cash) · 1028 Keep Harvesting x30 · 1036 Buy an Upgrade x5 · 1037 Rent the
+  Field Mower · 1034 Hire a Farmhand · 1038 Research · 1039 … · 1040 40% · 1041 Hire 3 · 1042 Buy the Chainsaw · 1035 Sell
+  Cut Emeralds (the emeralds lie deepest) · 1043 … (`SKIP_QUESTS`, `MOVE_AFTER`, `QUEST_TARGET` in data.ts; 1002 and 1005 are
+  left out). Through the opening (`Game.opening()`, up to 1006) the Farm Shop is shut and the Farm Office and the cashback
+  line wait; the Farmhands' House opens with 1034 (`HIRE_FIRST`). The arrow and the camera teach the loop up to the first sale
+  (`LOOP_TAUGHT` 1004), the money-loop arrow runs to 1016 (`MONEY_TAUGHT`); while learning, "harvest" means the rice field.
+  Plans `start2` (`--size 393x760`: the first screen), `first_upgrade` (the Workshop on 1006: BEST PICK, the effect line,
+  the toast), `start2_run` (the arrow-following bot `pt_bot.js`, which buys the pointed-out row, with `pt_hits.js` counting
+  chops by kind; 2026-10-29 night: the first upgrade at ~32 s of game time, then 20 bamboo in 21 chops, the wheelbarrow at
+  ~90 s; a person is slower than the bot).
+- **Upgrades you feel** (same night: "upgrading much faster than the original, one upgrade worth 3-5 levels"; data.ts): every
+  upgrade past its starting level is worth `FAST` = 4 decoded levels at the decoded price of one, and the Workshop shows
+  levels that way (Lv.9 -> Lv.13, `shownLevel`). Four have our own curves (`STEPS`): Steel Tools 54 -> 95 ($120: bamboo and
+  copper in one chop) -> 125 ($300: oranges in one) -> 165 -> 200 -> 245 -> 300, then +8 % a level; the basket +4 a level (+8
+  carried), the wheelbarrow +6, walking +5 % a level. The Chainsaw hits 2.5 times as hard as decoded (`CHAINSAW`), so it stays
+  the next step after upgraded Steel Tools. Each Workshop row says what its next level does on this plot
+  (`Game.upgradeEffect`: "Bamboo: 2 chops → 1" for the tool in hand, "+8 per trip", "+5% faster", "Mill & Forge +50%
+  faster"), the tool in hand's power row glows as "★ BEST PICK" while 1006 runs (`UpgradePanel.hot`), and a purchase toasts
+  the tool, its new level and the effect with a burst of sparkles.
+- **Farmhands borrow the wheelbarrow** (user 2026-10-29 evening: "carriers pick up and use the wheelbarrow if I don't, after
+  30 s; I tap it to make them let go"): `Game.lendBarrow` gives the wheelbarrow, left alone by everyone for `BARROW_IDLE` (30
+  s), to the nearest carrier at work (`WorkerUnit.takeBarrow`): they walk to its handles, put what they hold into it, and
+  push it in front of them (`Vehicle.pushTo`, `pushedBy`), its load size raised by their own while they have it; deliveries by
+  wheelbarrow cost half the stamina per item (`BARROW_TIRE`). Its pin reads "👷 TAP: TAKE IT": a tap (or climbing on) makes
+  them let go where it stands, its load still in it, and mounts it when the player is within 9 m. A tired carrier leaves it
+  where they stop; miners never take it. Plans `barrow_crew` (taking, collecting, the tap, taking it again after 30 s),
+  `barrow_look` (a picture).
+- **Stage 2's map in rings** (same night: "a small rice field for the first harvest, then trees that take two chops, the
+  upgrade makes them much quicker, then big trees and rocks are slow again, then a new tool that feels completely
+  different"): `RINGS` in stagevar.py: 16 rice cells at the front, then by walking depth (plus seeded noise) bamboo, orange
+  trees mixed with copper, silver, gold, emeralds deepest; every kind keeps its count (the rice comes out of the bamboo).
+  Layout `ours-v1-s2-rings` (saved stage 2 quarries are redrawn by `relayout`, which keeps the share broken).
+- **Gifts** (same night): the daily gift and the hen house open after 3 minutes of play on the first stage (`UNLOCK_AFTER`
+  in Comeback.ts), day 1 pays $1,000 and day 2 $2,000 flat (`fixed`; the later days still grow with the stage); no FREE CASH
+  (+3,500 x the stage: trial 3001 left out of `TRIALS`, the quest-40 % cash `CASH_BONUS_ON` false) and no cash for a redrawn
+  map (`MAP_GIFT` 0) (user: "no more free 3,500"). The welcome round's first can is SPEED (`GIFTS`): rice and, after the
+  first upgrade, bamboo fall to one swing, so a POWER can showed nothing.
+- **Stage 2's town** (same day: "houses more evenly laid out, all near the work, easy to walk, nothing cutting across"):
+  `PLANS[2]` in townbase.py. Stage 2's fields open at the east end of its base, so the houses moved east (two cliff tiles
+  became base, the west end's last tiles farmyard lawn, one column kept as machine parking). North row: Workshop · Forge ·
+  lane · Mill · lane · Farm Shop · Noodle Stall; south row: price board · Market (SELL at the bottom of the first lane) ·
+  Farmhands' House (under the Mill) · Fuel · the restaurant's spots. Every house within ~13 cells of the fields (it was up to
+  24). Nothing stands, parks or is fenced on the two lanes. Stages 1 and 3-10 keep the old layout. Plan `base_wide`
+  (`--size 1280x720`, UI hidden, two zooms).
+- **The arrow and the harvest on your back** (same day: "it sent me into the Workshop without telling me to put the rice
+  away"): a quest whose target is a house or a machine first leads to the Mill / Forge and SELL while raw goods or products
+  are on the player's back (nothing while still cutting with room left); a harvesting quest only with a full back
+  (`arrowTarget`, end). The paused playtest report of 2026-10-29 (11 more guide findings) is in the session scratchpad.
 - **People** (`characters.ts`, reference sheet `docs/concept/characters.jpg`): farmers in straw hats or conical leaf
   hats, shirts (sleeves to the wrist or rolled), overalls; slimmer than Quarry Crush (`BULK`). Hand tools are a set
   picked by what is in front (`Character.motion`): sickle and a low one-handed sweep (reap), axe and a slanting two-handed

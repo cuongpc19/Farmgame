@@ -102,20 +102,23 @@ const DAILY_CAP: Record<number, number> = { 3002: 6, 3003: 2, 7001: 2 };
  * the later stages, like stage 1"): once more on every stage after it. Used trials are kept as the
  * offer's negative id in `S.dialogues` on stage 1, in `S.run.trials` on the others.
  */
-const TRIALS = [1001, 1002, 1003, 3001, 5001, 5002, 5003];
+// FREE CASH (3001, +3,500 x the stage) is not offered any more (user 2026-10-29: "no more free 3,500").
+const TRIALS = [1001, 1002, 1003, 5001, 5002, 5003];
 
 /**
  * One more free STAFF PIZZA PARTY on quest 1026 "Clear 40% of Stage 1" once it has had 3 minutes
  * of play (user 2026-10-22: most players who leave stage 1 leave on that quest, the crew resting a
  * third of the time). Separate from the stage-1 trial; used = `flag` in `S.dialogues`.
+ * Since the game starts on stage 2 (2026-10-29), on that stage's "Harvest 40%" (1040).
  */
-const PIZZA_BONUS = { quest: 1026, after: 180, flag: -15003 };
+const PIZZA_BONUS = { quest: 1040, after: 180, flag: -15003 };
 /**
  * And a free FREE CASH (+3,500 × stage multiplier) on the same quest after the same 3 minutes
  * (user 2026-10-22). The HUD button stays up until it is tapped (or the quest is done); it does not
  * use up the stage-1 FREE CASH trial.
  */
-const CASH_BONUS = { quest: 1026, after: 180, flag: -13001 };
+const CASH_BONUS = { quest: 1040, after: 180, flag: -13001 };
+const CASH_BONUS_ON = false;
 
 /**
  * Gift boosts (ours, user 2026-10-20): a new player gets a DAMAGE can, 30 s later a SPEED can near the player,
@@ -128,7 +131,8 @@ const CASH_BONUS = { quest: 1026, after: 180, flag: -13001 };
  * Every round has its MAGNET can, and the MAGNET tile is offered like the others (user 2026-10-24: back
  * as before; the 2026-10-22 "MAGNET once only" is undone).
  */
-const GIFTS = [1002, 1001, 1003];
+// SPEED first (2026-10-29 night): rice falls to one cut and bamboo to the first upgrade, so a POWER can showed nothing.
+const GIFTS = [1001, 1002, 1003];
 const GIFT_GAP = 30;
 const GIFT_ROUND_GAP = 180;
 /** How long a gift lasts (user: speed and damage 1 minute; the magnet keeps its 15 s). */
@@ -236,7 +240,8 @@ export class Boosts {
 
   /** Put the quest-26 free cash on the HUD button while it is due; take it away once it is not. */
   private updateCashBonus(busy: boolean): void {
-    const due = this.questBonus(CASH_BONUS);
+    // Gone with FREE CASH (user 2026-10-29: "no more free 3,500").
+    const due = CASH_BONUS_ON && this.questBonus(CASH_BONUS);
     if (this.cashShown && !due) {
       this.cashShown = false;
       this.offer.style.display = "none";

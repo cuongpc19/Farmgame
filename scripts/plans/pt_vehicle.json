@@ -1,0 +1,20 @@
+[
+ {
+  "wait": 1500
+ },
+ {
+  "evalFile": "scripts/plans/pt_helpers.js"
+ },
+ {
+  "eval": "(()=>{const g=__game; const S=g.debug.state(); g.debug.quiet(); S.played=400; g.timeScale=0; window.__run=(sec,ts)=>new Promise(r=>{g.timeScale=ts||4; const t0=g.time; const iv=setInterval(()=>{ if(g.time-t0>=sec){clearInterval(iv); g.timeScale=0; r(true);} },50);}); return 'homePos '+g.homePos.x+','+g.homePos.z})()"
+ },
+ {
+  "eval": "(async()=>{const g=__game; const S=g.debug.state(); const o=[]; g.debug.skipTo(1004); g.quests.started=S.quest.index; g.quests.cooldown=0; S.quest.begun=S.quest.index+'@1'; __pt.put({x:-2.5,z:24}); __pt.load([...__pt.raw('limestone',4),...__pt.raw('copper',4)]); o.push('C1 1004, 4 rice + 4 copper at base -> '+__pt.where()); __pt.put('MILL-pad'); await __run(1.5,2); o.push('C2 after standing on MILL 1.5 s: back '+__pt.back()+' '+__pt.trays()+' -> '+__pt.where()); __pt.put('FORGE-pad'); await __run(1.5,2); o.push('C3 after FORGE: back '+__pt.back()+' '+__pt.trays()+' -> '+__pt.where()); await __run(6,4); o.push('C4 6 s later, still at FORGE pad: '+__pt.trays()+' -> '+__pt.where()); __pt.load(__pt.raw('copper',3)); __pt.put('MILL-pad'); await __run(1.5,2); o.push('C5 3 raw copper standing on the MILL pad 1.5 s: back '+__pt.back()+' (Mill takes none) -> '+__pt.where()); return o.join(' || ')})()"
+ },
+ {
+  "eval": "(async()=>{const g=__game; const S=g.debug.state(); const o=[]; S.cash=1e5; g.buyTool('sledgehammer'); g.rent('hydraulicBreaker'); S.cash=0; await __run(3,1); o.push('vehicles '+g.vehicles.map(v=>v.key+'@'+v.pos.x.toFixed(1)+','+v.pos.z.toFixed(1)+' carries '+v.carries+' mines '+v.mines+' fuel '+(v.fuel??'-')).join(' ; ')); const wb=g.vehicles.find(v=>v.key==='wheelbarrow'); g.debug.skipTo(1017); g.quests.started=S.quest.index; g.quests.cooldown=0; S.quest.begun=S.quest.index+'@1'; __pt.put({x:wb.pos.x+2,z:wb.pos.z}); __pt.load(__pt.raw('limestone',10)); g.mount(wb); o.push('W1 mounted wheelbarrow with 10 rice: player back '+g.player.stack.count+', wheelbarrow '+wb.stack.count+'; arrow '+__pt.where()+' (stuck: '+((g.stuckT=31),__pt.where())+')'); g.stuckT=0; await __run(0.5,1); g.dismount(); g.stuckT=31; o.push('W2 dismounted beside it, wheelbarrow still holds '+wb.stack.count+' rice, player back '+g.player.stack.count+'; 1017 stuck arrow -> '+__pt.where()); g.debug.skipTo(1012); g.quests.started=S.quest.index; o.push('W3 same on 1012 stuck -> '+__pt.where()); g.stuckT=0; return o.join(' || ')})()"
+ },
+ {
+  "eval": "(async()=>{const g=__game; const S=g.debug.state(); const o=[]; const tr=g.vehicles.find(v=>v.key==='hydraulicBreaker'); g.debug.skipTo(1023); g.quests.started=S.quest.index; g.quests.cooldown=0; S.quest.begun=S.quest.index+'@1'; __pt.put({x:tr.pos.x+2,z:tr.pos.z}); __pt.load(__pt.raw('limestone',10)); g.mount(tr); o.push('T1 mounted the Tractor with 10 rice on the back: player back '+g.player.stack.count+', tractor carries '+tr.carries+'; controlled stack '+g.controlled().stack.count+'; arrow '+__pt.where()+' ; stuck -> '+((g.stuckT=31),__pt.where())); g.stuckT=0; tr.pos.copy(g.furnace.zone.center); await __run(2,1); o.push('T2 tractor parked on the MILL pad 2 s: player back '+g.player.stack.count+' '+__pt.trays()); tr.fuel=0; await __run(0.3,1); o.push('T3 tank dry while driving (refuel window): arrow '+__pt.where()); tr.pos.copy(g.oil.zone.center); await __run(3,1); o.push('T3b driven onto FUEL 3 s: fuel '+tr.fuel.toFixed(1)+' empty '+tr.empty+' arrow '+__pt.where()); tr.pos.set(-2.5,0,24); tr.fuel=0; await __run(0.2,1); g.dismount(); g.refuelUntil=g.time+30; o.push('T4 got off the dry tractor, 10 rice on back: arrow '+__pt.where()); __pt.load(__pt.raw('limestone', g.player.stack.capacity)); o.push('T5 same with a FULL back: arrow '+__pt.where()); __pt.load(__pt.prod('limestone',5)); o.push('T6 same with 5 rice sacks: arrow '+__pt.where()); return o.join(' || ')})()"
+ }
+]

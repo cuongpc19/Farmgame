@@ -76,6 +76,8 @@ export class Vehicle implements Actor, Miner, Collector {
   speed = 6;
   driven = false;
   moving = false;
+  /** The farmhand who has it (wheelbarrow: WorkerUnit.takeBarrow), null while it is free. */
+  pushedBy: object | null = null;
   private toolT = 0;
   /** Inferno Breaker: glow of the chisel, 1 right after a hit, cooling down after. */
   private heat = 0;
@@ -147,6 +149,15 @@ export class Vehicle implements Actor, Miner, Collector {
     this.pos.z += Math.cos(this.facing) * spd * l * k * dt;
     this.burn(dt);
     for (const w of this.model.wheels) w.rotation.x += spd * dt * 1.8;
+  }
+
+  /** Pushed by a farmhand: stands at (x, z) facing `facing`, the wheels turning with the distance. */
+  pushTo(x: number, z: number, facing: number): void {
+    const d = Math.hypot(x - this.pos.x, z - this.pos.z);
+    this.moving = d > 0.005;
+    this.pos.set(x, 0, z);
+    this.facing = facing;
+    for (const w of this.model.wheels) w.rotation.x += d * 1.8;
   }
 
   /** Fuel drain ≈ 1 / fuel-efficiency units per working second (INFERRED, see docs). */

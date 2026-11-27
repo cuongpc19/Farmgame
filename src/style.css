@@ -668,6 +668,21 @@
   color: #fff;
   font-size: 12px;
 }
+/* What the next level does (UpgradePanel.effect), and the row to buy first (quest 1006). */
+.r-eff {
+  font-size: 13px;
+  color: #2f8a1f;
+  margin-top: 2px;
+}
+.row.hot {
+  box-shadow: 0 0 0 3px #ffcf3a, 0 0 14px #ffcf3a;
+  animation: hotRow 1.1s ease-in-out infinite;
+}
+@keyframes hotRow {
+  50% {
+    box-shadow: 0 0 0 3px #ffcf3a, 0 0 24px #ffe28a;
+  }
+}
 .rec {
   position: absolute;
   right: 0;

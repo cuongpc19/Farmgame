@@ -1,0 +1,7 @@
+[
+ {"wait": 1500},
+ {"eval": "(()=>{const g=__game, S=g.debug.state(); const P=g.player.pos; const t=g.arrowTarget(); const o=t?g.st.blocks[g.nearestBlock(t).i].ore.key:'none'; return ['level '+g.level, 'map '+g.st.name, 'quest '+g.debug.quest()+' '+(document.querySelector('.quest')?.textContent??'').trim().slice(0,60), 'cash '+S.cash+' gear '+S.gear, 'owned '+S.owned.join(','), 'mining '+S.equipMining, 'rentals '+S.run.rentals.join(','), 'vehicles '+g.vehicles.map(v=>v.key).join(','), 'arrow -> '+o+(t?' '+Math.hypot(t.x-P.x,t.z-P.z).toFixed(1)+' m':''), 'shop locked '+g.shopB.locked+', workers locked '+g.workerB.locked, 'company btn '+(g.hud.companyBtn.style.display||'shown'), 'levels '+['sledgeHammerAttackPower','woodenCarrierCargo','wheelBarrowCargo','smelterSmeltingSpeed'].map(k=>k+':'+(S.upgrades[k]??'-')).join(' ')].join(' | ')})()"},
+ {"snap": "start2_open"},
+ {"eval": "(()=>{const g=__game; const ups=['sledgeHammerAttackPower','woodenCarrierCargo','wheelBarrowCargo','smelterSmeltingSpeed','playerMoveSpeed'].map(k=>k+' Lv.'+(g.upgradePanel?.levelOf?.(k)??'?')); return 'power '+g.player.power?.toFixed?.(1)+' cargo '+g.player.stack.capacity+' | '+ups.join(' ')})()"},
+ {"eval": "['errors', window.__errors ?? window.__gmErrors ?? []]"}
+]

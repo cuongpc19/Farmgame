@@ -65,6 +65,11 @@ storage behind it); south row Farmhands' House · Fuel · price board · Market.
 1 Golden Paddies · 2 Bamboo Grove · 3 Orange Orchard · 4 Pine Ridge · 5 Mango Hills · 6 Cherry Blossom Valley ·
 7 Maple Woods · 8 Snowy Pines · 9 Crystal Lake · 10 The Old Gold Mine.
 
+Since 2026-10-29 a new game starts on **stage 2, Bamboo Grove**, as if stage 1 were done (user: "start on level 2, drop
+level 1"): Steel Tools, a wheelbarrow, many upgrade levels and $1,000 from the start, a small rice field at the front of
+the grove for the first harvest, and the houses gathered under the fields' mouth. Golden Paddies only comes back as
+level 11. Details: CLAUDE.md top section.
+
 ## Look
 
 Bright, smooth cartoon (not flat-shaded low-poly; the user's other game Building Dream is low-poly wheat, pines and a

@@ -1,0 +1,183 @@
+[
+ {
+  "wait": 1500
+ },
+ {
+  "evalFile": "scripts/plans/pt_helpers.js"
+ },
+ {
+  "evalFile": "scripts/plans/pt_bot.js"
+ },
+ {
+  "eval": "(()=>{const g=__game; g.stage._render=g.stage.render; g.stage.render=()=>{}; __bot.norender=true; __bot.speed=Number(new URLSearchParams(location.search).get('ts')||25); g.timeScale=__bot.speed; return 'ts '+g.timeScale})()"
+ },
+ {
+  "eval": "(__bot.stopAt=1008, \"stop 1008\")"
+ },
+ {
+  "until": "__bot.snapReq || !__bot.on || __bot.err || __game.debug.quest()>=__bot.stopAt",
+  "timeout": 300000,
+  "every": 500
+ },
+ {
+  "eval": "__bot.dump()"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.shot() : \"no snap\""
+ },
+ {
+  "wait": 900
+ },
+ {
+  "snap": "pt_run_01"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.resume('pt_run_01') : 'plain'"
+ },
+ {
+  "until": "__bot.snapReq || !__bot.on || __bot.err || __game.debug.quest()>=__bot.stopAt",
+  "timeout": 300000,
+  "every": 500
+ },
+ {
+  "eval": "__bot.dump()"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.shot() : \"no snap\""
+ },
+ {
+  "wait": 900
+ },
+ {
+  "snap": "pt_run_02"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.resume('pt_run_02') : 'plain'"
+ },
+ {
+  "until": "__bot.snapReq || !__bot.on || __bot.err || __game.debug.quest()>=__bot.stopAt",
+  "timeout": 300000,
+  "every": 500
+ },
+ {
+  "eval": "__bot.dump()"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.shot() : \"no snap\""
+ },
+ {
+  "wait": 900
+ },
+ {
+  "snap": "pt_run_03"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.resume('pt_run_03') : 'plain'"
+ },
+ {
+  "until": "__bot.snapReq || !__bot.on || __bot.err || __game.debug.quest()>=__bot.stopAt",
+  "timeout": 300000,
+  "every": 500
+ },
+ {
+  "eval": "__bot.dump()"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.shot() : \"no snap\""
+ },
+ {
+  "wait": 900
+ },
+ {
+  "snap": "pt_run_04"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.resume('pt_run_04') : 'plain'"
+ },
+ {
+  "until": "__bot.snapReq || !__bot.on || __bot.err || __game.debug.quest()>=__bot.stopAt",
+  "timeout": 300000,
+  "every": 500
+ },
+ {
+  "eval": "__bot.dump()"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.shot() : \"no snap\""
+ },
+ {
+  "wait": 900
+ },
+ {
+  "snap": "pt_run_05"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.resume('pt_run_05') : 'plain'"
+ },
+ {
+  "until": "__bot.snapReq || !__bot.on || __bot.err || __game.debug.quest()>=__bot.stopAt",
+  "timeout": 300000,
+  "every": 500
+ },
+ {
+  "eval": "__bot.dump()"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.shot() : \"no snap\""
+ },
+ {
+  "wait": 900
+ },
+ {
+  "snap": "pt_run_06"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.resume('pt_run_06') : 'plain'"
+ },
+ {
+  "until": "__bot.snapReq || !__bot.on || __bot.err || __game.debug.quest()>=__bot.stopAt",
+  "timeout": 300000,
+  "every": 500
+ },
+ {
+  "eval": "__bot.dump()"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.shot() : \"no snap\""
+ },
+ {
+  "wait": 900
+ },
+ {
+  "snap": "pt_run_07"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.resume('pt_run_07') : 'plain'"
+ },
+ {
+  "until": "__bot.snapReq || !__bot.on || __bot.err || __game.debug.quest()>=__bot.stopAt",
+  "timeout": 300000,
+  "every": 500
+ },
+ {
+  "eval": "__bot.dump()"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.shot() : \"no snap\""
+ },
+ {
+  "wait": 900
+ },
+ {
+  "snap": "pt_run_08"
+ },
+ {
+  "eval": "__bot.snapReq ? __bot.resume('pt_run_08') : 'plain'"
+ },
+ {
+  "eval": "__bot.dump()"
+ },
+ {
+  "eval": "__pt.line()"
+ }
+]

@@ -1,0 +1,46 @@
+[
+ {
+  "wait": 1500
+ },
+ {
+  "evalFile": "scripts/plans/pt_helpers.js"
+ },
+ {
+  "evalFile": "scripts/plans/pt_bot.js"
+ },
+ {
+  "evalFile": "scripts/plans/pt_hits.js"
+ },
+ {
+  "eval": "(()=>{const g=__game; g.stage._render=g.stage.render; g.stage.render=()=>{}; __bot.norender=true; __bot.speed=25; g.timeScale=25; __bot.stopAt=1036; window.__qlog=[]; let last=-1; setInterval(()=>{const q=g.debug.quest(); if(q!==last){last=q; __qlog.push('t'+g.time.toFixed(0)+' q'+q+' cash '+Math.floor(g.debug.state().cash)+' back '+g.player.stack.count);}},200); return 'ok'})()"
+ },
+ {
+  "until": "!__bot.on || __bot.err || __game.debug.quest()>=__bot.stopAt",
+  "timeout": 500000,
+  "every": 1000
+ },
+ {
+  "eval": "__qlog.join(' | ')"
+ },
+ {
+  "eval": "JSON.stringify(window.__hits)"
+ },
+ {
+  "eval": "(()=>{const b=__bot; return 'on '+b.on+' err '+(b.err||'-')+' quest '+__game.debug.quest()+' time '+__game.time.toFixed(0)})()"
+ },
+ {
+  "eval": "__bot.log.filter(l=>/QUEST|ARROW|STUCK|TOAST|DIALOGUE|PAN|ERR/.test(l)).slice(-60).join('\\n')"
+ },
+ {
+  "eval": "(()=>{const g=__game; g.stage.render=g.stage._render; g.timeScale=1; return 'render on'})()"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "snap": "start2_run_end"
+ },
+ {
+  "eval": "['errors', window.__errors ?? []]"
+ }
+]

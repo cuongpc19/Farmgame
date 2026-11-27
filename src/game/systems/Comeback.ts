@@ -1,4 +1,4 @@
-import { ITEM_MULT } from "../data";
+import { ITEM_MULT, START_STAGE } from "../data";
 import { S, addCash, markDirty, stageNumber } from "../state";
 import { sfx } from "../audio";
 import { events } from "./Events";
@@ -16,17 +16,22 @@ import { fmt, type Hud } from "../ui/Hud";
  *   starts again. Cash scales with the stage like FREE CASH (RV_EarnItem).
  * Both open once the tutorial is over (quest index UNLOCK_QUEST: 1007, after the first upgrades; ~47 % of new players
  * got that far in Quarry Crush, about a minute in) or on any later stage, with day 1 of the calendar at once.
+ * Since the game starts on stage 2 (2026-10-29 night, user: "show the daily gift only after 3+ minutes of play"): after
+ * UNLOCK_AFTER seconds of play on the first stage.
  */
 const DRONE_RATE = 15;
 const DRONE_CAP = 6 * 3600;
 /** The store must hold this many seconds of work before a page load opens the welcome-back card. */
 const WELCOME_AFTER = 10 * 60;
-const UNLOCK_QUEST = 6;
+const UNLOCK_AFTER = 180;
 const BOOST_ICON: Record<number, string> = { 1001: "⚡", 1002: "💥", 1003: "🧲" };
-/** Day 1-7: cash at stage 1, plus boosts (`mins` minutes each) on days 3, 5 and 7. */
-const DAYS: { cash: number; boosts?: number[]; mins?: number }[] = [
-  { cash: 200 },
-  { cash: 1000 },
+/**
+ * Day 1-7: cash at stage 1, plus boosts (`mins` minutes each) on days 3, 5 and 7. Days 1 and 2 are `fixed` (same night,
+ * user: "give 1,000 right away, day 2 2,000"); the others grow with the stage like FREE CASH.
+ */
+const DAYS: { cash: number; fixed?: boolean; boosts?: number[]; mins?: number }[] = [
+  { cash: 1000, fixed: true },
+  { cash: 2000, fixed: true },
   { cash: 1500, boosts: [1001], mins: 5 },
   { cash: 2000 },
   { cash: 3000, boosts: [1002], mins: 5 },
@@ -48,6 +53,12 @@ function today(): string {
 
 function cashMul(): number {
   return Number(ITEM_MULT?.RV_EarnItem?.Money?.[String(stageNumber())] ?? 1);
+}
+
+/** The cash in day `i`'s crate. */
+function dayCash(i: number): number {
+  const d = DAYS[i];
+  return d.fixed ? d.cash : Math.round(d.cash * cashMul());
 }
 
 function hms(s: number): string {
@@ -123,7 +134,7 @@ export class Comeback {
 
   update(dt: number): void {
     this.t += dt;
-    if (!this.unlocked && (S.quest.index >= UNLOCK_QUEST || stageNumber() > 1)) this.unlock();
+    if (!this.unlocked && ((S.played ?? 0) >= UNLOCK_AFTER || stageNumber() > START_STAGE)) this.unlock();
     if (!this.unlocked) return;
     this.hudT += dt;
     if (this.hudT >= 0.5) {
@@ -202,7 +213,7 @@ export class Comeback {
     const state = i < got ? "got" : i === got ? (claimable ? "today" : "next") : "later";
     const tag = state === "got" ? "✔" : state === "today" ? "TODAY" : state === "next" ? "TOMORROW" : `DAY ${i + 1}`;
     const extra = d.boosts ? `<em>+${d.boosts.map((b) => BOOST_ICON[b]).join("")} ${d.mins}m</em>` : "";
-    return `<div class="cb-day ${state}${i === 6 ? " big" : ""}"><small>${tag}</small><i>${i === 6 ? "🧺" : "💰"}</i><b>$${fmt(Math.round(d.cash * cashMul()))}</b>${extra}</div>`;
+    return `<div class="cb-day ${state}${i === 6 ? " big" : ""}"><small>${tag}</small><i>${i === 6 ? "🧺" : "💰"}</i><b>$${fmt(dayCash(i))}</b>${extra}</div>`;
   }
 
   /** The week's crates; CLAIM takes today's, then the card says what tomorrow brings. */
@@ -220,7 +231,7 @@ export class Comeback {
     };
     const next = () => {
       const i = (S.daily?.n ?? 0) % 7;
-      return `Come back tomorrow for day ${i + 1}: <b>$${fmt(Math.round(DAYS[i].cash * cashMul()))}</b>${DAYS[i].boosts ? " + boosts" : ""}!`;
+      return `Come back tomorrow for day ${i + 1}: <b>$${fmt(dayCash(i))}</b>${DAYS[i].boosts ? " + boosts" : ""}!`;
     };
     if (!this.claimable) {
       render(next(), "OK");
@@ -237,7 +248,7 @@ export class Comeback {
   private claim(): void {
     const n = S.daily?.n ?? 0;
     const d = DAYS[n % 7];
-    const cash = Math.round(d.cash * cashMul());
+    const cash = dayCash(n % 7);
     addCash(cash);
     S.run.earned += cash;
     for (const b of d.boosts ?? []) this.h.boosts.give(b, (d.mins ?? 5) * 60);

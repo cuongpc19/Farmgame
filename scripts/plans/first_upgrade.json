@@ -1,0 +1,15 @@
+[
+ {"wait": 1500},
+ {"eval": "(()=>{const g=__game; g.debug.quiet(); g.debug.skipTo(1006); return 'quest '+g.debug.quest()})()"},
+ {"wait": 2500},
+ {"eval": "(()=>{const g=__game; g.player.pos.copy(g.upgradeB.zone.center); return 'on the Workshop pad'})()"},
+ {"until": "__game.upgradePanel.isOpen", "timeout": 20000, "every": 200},
+ {"wait": 800},
+ {"eval": "[...document.querySelectorAll('.sheet.on .row')].slice(0,6).map(r=>(r.classList.contains('hot')?'[HOT] ':'')+r.innerText.replace(/\\s+/g,' ').trim()).join(' || ')"},
+ {"snap": "first_upgrade_sheet"},
+ {"eval": "(()=>{const b=document.querySelector('.sheet.on .row.hot .r-buy'); b?.click(); return b?'bought':'no hot row'})()"},
+ {"wait": 700},
+ {"eval": "[document.querySelector('.toast')?.innerText, __game.debug.quest()].join(' | quest ')"},
+ {"snap": "first_upgrade_after"},
+ {"eval": "['errors', window.__errors ?? []]"}
+]
